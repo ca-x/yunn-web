@@ -1,0 +1,7 @@
+listen = "127.0.0.1:7878"
+origin = "http://127.0.0.1:7878"
+data = "/data"
+music = "/music"
+discovery = false
+scan_interval_seconds = 900
+media_cache_mib = 2048

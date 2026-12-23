@@ -1,0 +1,34 @@
+services:
+  core:
+    image: ${YUNN_IMAGE:-yunn-core:local}
+    restart: unless-stopped
+    network_mode: host
+    user: "${YUNN_UID:-10001}:${YUNN_GID:-10001}"
+    command: ["serve", "/etc/yunn.toml"]
+    environment:
+      SQLITE_TMPDIR: /data
+      YUNN_WEB_ADMIN_USERNAME: ${YUNN_WEB_ADMIN_USERNAME:-}
+      YUNN_WEB_ADMIN_PASSWORD: ${YUNN_WEB_ADMIN_PASSWORD:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev,noexec
+    volumes:
+      - type: bind
+        source: ${YUNN_MUSIC_DIR:?Set YUNN_MUSIC_DIR to the existing NAS music directory}
+        target: /music
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${YUNN_DATA_DIR:-./data}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./yunn.docker.toml
+        target: /etc/yunn.toml
+        read_only: true
+        bind:
+          create_host_path: false
