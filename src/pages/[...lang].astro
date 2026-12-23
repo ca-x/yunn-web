@@ -91,6 +91,12 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
             </a>
             <a href="#docker">{t("部署 Core", "Deploy Core")}　→</a>
           </div>
+          {android && (
+            <a class="apk-link" href={android.url}>
+              {t("下载安卓客户端", "Download Android")} ↓
+              <span>APK · ARM64 · v{android.version}</span>
+            </a>
+          )}
         </div>
         <div class="art">
           <i></i>
@@ -257,7 +263,7 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
             </div>
             <div>
               <a class="primary" href={android.url}>
-                {t("下载 Android APK", "Download Android APK")} ↓
+                {t("下载安卓 APK", "Download Android APK")} ↓
               </a>
               <a class="hash" href={android.hash}>
                 Android SHA-256 ↓

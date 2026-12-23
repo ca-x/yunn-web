@@ -6,6 +6,6 @@ Node 24、GitHub CLI（本地 gh auth login）、curl：`npm ci && npm run build
 
 GitHub 自动生成的 Source code 是官网源码。韵声程序对应源码请使用发布附件 yunn-source-*.tar.gz。截图和部署样例来自韵声。许可见 public/LICENSE。Manrope 使用 SIL OFL 1.1；Astro、Tailwind CSS 使用 MIT。
 
-Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-client-android-arm64.apk` 和 `ANDROID-SHA256SUMS` 同时上传完成才会显示下载；不会改变桌面端、Bridge 和 Docker 的版本。开发者：虫子樱桃（czytcn@gmail.com）。
+Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-client-android-arm64.apk` 和 `ANDROID-SHA256SUMS` 同时上传完成才会在首页首屏和下载区显示 APK 直链；不会改变桌面端、Bridge 和 Docker 的版本。开发者：虫子樱桃（czytcn@gmail.com）。
 
 `clients.json` 只输出完整移动端的最新版本号，如 `{"android":"0.3.18"}`。预留 `ios` 和 `ipados`：使用 `<平台>-vX.Y.Z`、`yunn-client-<平台>-arm64.ipa` 和大写平台名加 `-SHA256SUMS`；仅用于允许分发的安装包。

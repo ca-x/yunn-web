@@ -368,3 +368,17 @@ footer {
   overflow-wrap: anywhere;
   color: var(--muted);
 }
+.apk-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 44px;
+  margin-top: 12px;
+  color: var(--accent);
+  text-underline-offset: 4px;
+}
+.apk-link span {
+  font-size: 13px;
+  color: var(--muted);
+}
