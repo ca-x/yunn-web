@@ -275,3 +275,58 @@ footer {
     padding: 14px;
   }
 }
+.guide {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  margin: 32px 0;
+}
+.guide dt,
+.guide dd {
+  margin: 0;
+  border-top: 1px solid var(--line);
+  padding: 22px 0;
+}
+.guide dt {
+  font-size: 24px;
+  font-weight: 800;
+}
+.guide span {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  background: #222522;
+  color: #ff9265;
+  border-radius: 14px;
+  padding: 24px;
+  font-size: 14px;
+}
+.routes div {
+  flex: 1 1 310px;
+}
+.routes b {
+  display: block;
+  color: white;
+  font-size: clamp(15px, 2vw, 22px);
+  margin-top: 6px;
+}
+@media (max-width: 760px) {
+  .guide {
+    display: block;
+  }
+  .guide dt {
+    padding-bottom: 6px;
+  }
+  .guide dd {
+    padding-top: 0;
+    border: none;
+  }
+  nav {
+    gap: 6px;
+    font-size: 13px;
+  }
+}

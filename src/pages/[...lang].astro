@@ -63,6 +63,7 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
         韵声 Yunn
       </strong>
       <nav>
+        <a href="#guide">{t("入门", "Guide")}</a>
         <a href="#downloads">{download}</a>
         <a href="#docker">Docker</a>
         <a href="#plans">{price}</a>
@@ -110,6 +111,66 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           </a>
         ))}
       </div>
+      <section id="guide">
+        <small>00 / QUICK START</small>
+        <h2>{t("我需要安装什么？", "What do I need?")}</h2>
+        <p>
+          {t(
+            "先部署 Core，用手机或电脑打开它的网页就能听歌。只有想让另一台设备接管播放时，才需要 Bridge。",
+            "Start with Core and open its web player on your phone or computer. Only add Bridge if you want a separate device to play the music.",
+          )}
+        </p>
+        <dl class="guide">
+          <dt>
+            Core{" "}
+            <span>{t("曲库服务 · 必需", "Library server · Required")}</span>
+          </dt>
+          <dd>
+            {t(
+              "装在存放音乐的 NAS 或常开电脑上。它扫描音乐文件，管理专辑、收藏和设备配对，把音频送到播放设备。一个家庭通常只需部署一次。",
+              "Runs on your NAS or an always-on computer. It scans your music, manages albums, favorites and paired devices, and streams audio. One Core usually serves the whole home.",
+            )}
+          </dd>
+          <dt>
+            Client{" "}
+            <span>
+              {t("选歌与播放 · 网页或桌面", "Player · Web or desktop")}
+            </span>
+          </dt>
+          <dd>
+            {t(
+              "你用来浏览曲库、选歌和控制播放的界面。网页版随 Core 提供，不用另装。桌面版需单独下载并与 Core 配对。用本机扬声器或耳机听歌不需要 Bridge。",
+              "Browse, choose tracks and control playback. The web client comes with Core. Download and pair the desktop app separately. Neither needs Bridge for local speakers or headphones.",
+            )}
+          </dd>
+          <dt>
+            Bridge{" "}
+            <span>{t("远程播放端 · 可选", "Remote output · Optional")}</span>
+          </dt>
+          <dd>
+            {t(
+              "装在接着音响或 DAC 的电脑上，在 Core 登记并启用远程播放。用手机在房间队列里点一首 FLAC，Core 就把音频发给 Bridge，由客厅音响出声。",
+              "Runs on a computer connected to speakers or a DAC. Register it in Core and enable remote playback. Queue a FLAC track from your phone and Core sends the audio to Bridge for playback through your speakers.",
+            )}
+          </dd>
+        </dl>
+        <div class="routes">
+          <div>
+            {t("耳机听歌", "Headphones")}
+            <b>Core → Client → {t("耳机", "Headphones")}</b>
+          </div>
+          <div>
+            {t("客厅点播", "Living room")}
+            <b>Client → Core → Bridge → {t("音响", "Speakers")}</b>
+          </div>
+        </div>
+        <p>
+          {t(
+            "标准版可用网页本机播放。桌面原生播放和 Bridge 远程播放需要专业版或旗舰版。",
+            "Standard supports local web playback. Native desktop and remote Bridge playback require Pro or Ultimate.",
+          )}
+        </p>
+      </section>
       <section id="downloads">
         <small>01 / DOWNLOADS</small>
         <h2>{t("选择播放设备", "Choose your player")}</h2>
