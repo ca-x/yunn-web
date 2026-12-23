@@ -330,3 +330,18 @@ footer {
     font-size: 13px;
   }
 }
+.compare {
+  margin-top: 32px;
+}
+.compare strong {
+  font-size: 16px;
+}
+.compare a,
+.compare-link {
+  color: var(--accent);
+}
+.compare-link {
+  display: inline-block;
+  margin: 0 0 20px;
+  font-size: 15px;
+}

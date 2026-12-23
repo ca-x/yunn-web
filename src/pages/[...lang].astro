@@ -103,6 +103,10 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           />
         </div>
       </div>
+      <a class="compare-link" href="#players">
+        {t("网页版和原生客户端有什么区别？", "Compare web and native desktop")}{" "}
+        ↓
+      </a>
       <div class="gallery">
         {shots.map(([file, name]) => (
           <a href={base + "pc-" + file + ".webp"}>
@@ -170,6 +174,66 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
             "Standard supports local web playback. Native desktop and remote Bridge playback require Pro or Ultimate.",
           )}
         </p>
+      </section>
+      <section id="players">
+        <small>WEB / NATIVE</small>
+        <h2>{t("用网页版，还是原生客户端？", "Web or native desktop?")}</h2>
+        <p>
+          {t(
+            "两端连接同一个 Core，看到的是同一套曲库、收藏和歌单。七套播放主题、同步歌词、播放历史和定时关闭两端都有。本机播放队列各自独立。",
+            "Both connect to the same Core and share your library, favorites and playlists. Both offer seven player themes, synced lyrics, listening history and a sleep timer. Each device has its own local queue.",
+          )}
+        </p>
+        <div class="cols compare">
+          <article>
+            <h3>{t("网页版", "Web player")}</h3>
+            <strong>
+              {t(
+                "手机听歌、临时使用或管理曲库",
+                "For phones, quick listening and administration",
+              )}
+            </strong>
+            <p>
+              {t(
+                "用浏览器打开 Core 地址，标准版就能播放。界面会随屏幕大小调整。在电脑上，还能把「黑胶唱片室」里的唱片拖到唱盘上。",
+                "Open Core in a browser and listen with Standard. The layout adapts to your screen. In a desktop browser, drag a record onto the turntable in the vinyl room.",
+              )}
+            </p>
+            <p>
+              {t(
+                "管理员在这里配置 Core、管理配对设备、购买或导入授权。",
+                "Admins configure Core, manage paired devices and purchase or import licenses here.",
+              )}
+            </p>
+            <a href="#docker">
+              {t("部署 Core 后打开网页", "Set up Core for web playback")} ↓
+            </a>
+          </article>
+          <article>
+            <h3>{t("原生桌面客户端", "Native desktop app")}</h3>
+            <strong>
+              {t(
+                "适合在电脑上长时间听歌",
+                "For everyday listening on your computer",
+              )}
+            </strong>
+            <p>
+              {t(
+                "独立窗口，无需浏览器。播放主题由原生组件绘制，黑胶唱片室可用方向键翻唱片、按回车选曲，不支持网页版的拖放上盘动画。",
+                "Runs in its own window without a browser. Themes are drawn natively. In the vinyl room, browse with arrow keys and press Enter to select a record. Dragging onto the turntable is web-only.",
+              )}
+            </p>
+            <p>
+              {t(
+                "系统支持托盘时，可收起窗口继续听歌，用托盘菜单暂停或切歌。首次使用需与 Core 单独配对，原生播放需专业版或旗舰版。",
+                "Where a system tray is available, hide the window and use the tray to pause or skip. Pair separately with Core. Native playback requires Pro or Ultimate.",
+              )}
+            </p>
+            <a href="#downloads">
+              {t("下载桌面客户端", "Download desktop app")} ↓
+            </a>
+          </article>
+        </div>
       </section>
       <section id="downloads">
         <small>01 / DOWNLOADS</small>
