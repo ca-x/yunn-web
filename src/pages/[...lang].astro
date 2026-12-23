@@ -2,7 +2,8 @@
 import "@fontsource-variable/manrope";
 import "../style.css";
 import { groups, repo } from "../catalog.mjs";
-import { version, offers } from "../metadata.mjs";
+import { offers, date } from "../snapshot.json";
+import { version } from "../metadata.mjs";
 export function getStaticPaths() {
   return [{ params: { lang: undefined } }, { params: { lang: "en" } }];
 }
@@ -179,6 +180,7 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
       <section id="plans">
         <small>03 / CHERRYSTORE</small>
         <h2>{price}</h2>
+        <p id="quote">{t("参考价 · ", "Indicative prices · ") + date}</p>
         <div class="cols tiers">
           {tiers.map(([name, desc], i) => {
             const plan = offers.find((o) => o.tier === i + 1);
@@ -212,6 +214,29 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
       <a href={repo}>GitHub ↗</a>
     </footer>
     <script>
+      import { plans, gateway } from "../prices.mjs";
+      const english = document.documentElement.lang === "en";
+      async function refresh() {
+        const response = await fetch(gateway, {
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) return;
+        const fresh = plans(await response.json());
+        document.querySelectorAll(".tiers article").forEach((card, index) => {
+          if (!index) return;
+          const offer = fresh.find((o) => o.tier === index + 1);
+          card.querySelector("b")!.textContent = offer?.price ?? "—";
+          card.querySelector("span")!.textContent = offer
+            ? ` / ${offer.days}${english ? " days" : " 天"}${offer.renew ? (english ? " · Renew " : " · 续费 ") + offer.renew : ""}`
+            : "";
+        });
+        document.querySelector("#quote")!.textContent = english
+          ? "Live prices · CherryStore"
+          : "实时价格 · 樱桃软件商店";
+      }
+      refresh().catch(() => console.info("Using dated CherryStore prices"));
       const button = document.querySelector("button")!;
       button.onclick = async () => {
         try {

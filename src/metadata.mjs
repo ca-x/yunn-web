@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { gateway, plans } from "./prices.mjs";
+
 const read = (url, ...options) =>
   JSON.parse(
     execFileSync(
@@ -8,12 +8,6 @@ const read = (url, ...options) =>
       { encoding: "utf8" },
     ),
   );
-export let offers = [];
-try {
-  offers = plans(read(gateway));
-} catch {
-  console.warn("CherryStore unavailable");
-}
 const path = "ca-x/yunn-core";
 const { token } = read(
   `https://ghcr.io/token?scope=repository:${path}:pull&service=ghcr.io`,
