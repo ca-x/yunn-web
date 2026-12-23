@@ -1,0 +1,228 @@
+---
+import "@fontsource-variable/manrope";
+import "../style.css";
+import { groups, repo } from "../catalog.mjs";
+import { version, offers } from "../metadata.mjs";
+export function getStaticPaths() {
+  return [{ params: { lang: undefined } }, { params: { lang: "en" } }];
+}
+const en = Astro.params.lang === "en",
+  t = (zh: string, eng: string) => (en ? eng : zh),
+  base = import.meta.env.BASE_URL;
+const download = t("下载", "Downloads"),
+  price = t("授权与价格", "Plans");
+const shots = [
+  ["library", t("专辑墙", "Albums")],
+  ["vinyl-collection", t("黑胶收藏", "Vinyl")],
+  ["dark", t("唱机", "Turntable")],
+];
+const tiers = [
+  [
+    t("标准版", "Standard"),
+    t(
+      "5 个 Web 配对，含管理员。无需注册，浏览器即可播放。",
+      "5 Web pairings including the admin. Listen in your browser without signing up.",
+    ),
+  ],
+  [
+    t("专业版", "Pro"),
+    t(
+      "最多 10 个客户端。支持原生桌面播放、局域网发现和均衡器。",
+      "Up to 10 clients. Native desktop playback, LAN discovery and EQ.",
+    ),
+  ],
+  [
+    t("旗舰版", "Ultimate"),
+    t(
+      "不限客户端数量。包含专业版功能，支持房间卷积和重采样。",
+      "Unlimited clients. Everything in Pro, plus room convolution and resampling.",
+    ),
+  ],
+];
+const cmd = `mkdir yunn && cd yunn &&
+curl -fSLO https://ca-x.github.io/yunn-web/compose.yaml &&
+curl -fSLO https://ca-x.github.io/yunn-web/yunn.docker.toml &&
+printf '%s\\n' 'YUNN_IMAGE=ghcr.io/ca-x/yunn-core:${version}' 'YUNN_MUSIC_DIR=/volume1/music' > .env &&
+sudo install -d -m 750 -o 10001 -g 10001 data &&
+docker compose pull && docker compose up -d &&
+docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
+---
+
+<html lang={t("zh-CN", "en")}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t('韵声 Yunn · 自托管音乐播放器','Yunn · Self-hosted music player')}</title>
+    <link rel="icon" href={base + "mark.svg"} />
+  </head>
+  <body>
+    <header>
+      <strong>
+        <img width="34" height="34" src={base + "mark.svg"} alt="" />
+        韵声 Yunn
+      </strong>
+      <nav>
+        <a href="#downloads">{download}</a>
+        <a href="#docker">Docker</a>
+        <a href="#plans">{price}</a>
+        <a href={base + (en ? "" : "en/")}>{t("EN", "中文")}</a>
+      </nav>
+    </header>
+    <main>
+      <div class="hero">
+        <div>
+          <small>YUNN　/　SELF-HOSTED MUSIC</small>
+          <h1>
+            {t("你的唱片架，", "Your records,")}
+            <br />
+            {t("随身听。", "on the go.")}
+          </h1>
+          <p>
+            {t(
+              "把音乐留在家里的 NAS 上。用电脑翻找专辑，用手机接着听，或交给客厅的音响播放。",
+              "Keep your music on your home NAS. Browse albums on desktop, listen on your phone or play through your living room speakers.",
+            )}
+          </p>
+          <div class="actions">
+            <a class="primary" href="#downloads">
+              {t("下载播放器", "Get Yunn")}　↓
+            </a>
+            <a href="#docker">{t("部署 Core", "Deploy Core")}　→</a>
+          </div>
+        </div>
+        <div class="art">
+          <i></i>
+          <img
+            src={base + "cover.svg"}
+            fetchpriority="high"
+            alt=""
+            width="600"
+            height="600"
+          />
+        </div>
+      </div>
+      <div class="gallery">
+        {shots.map(([file, name]) => (
+          <a href={base + "pc-" + file + ".webp"}>
+            <img src={base + "pc-" + file + ".webp"} alt={name} />
+            {name} ↗
+          </a>
+        ))}
+      </div>
+      <section id="downloads">
+        <small>01 / DOWNLOADS</small>
+        <h2>{t("选择播放设备", "Choose your player")}</h2>
+        <div class="cols">
+          {groups.map(({ kind, version, hash, links }, i) => (
+            <article>
+              <h3>
+                {i ? "Bridge" : t("桌面客户端", "Desktop")} <em>v{version}</em>
+              </h3>
+              <p>
+                {i
+                  ? t(
+                      "连接音响的独立播放端，由 Core 控制。",
+                      "A dedicated endpoint for speakers, controlled by Core.",
+                    )
+                  : t(
+                      "连接已部署的 Core，需专业版或旗舰版。",
+                      "Connect to your Core with Pro or Ultimate.",
+                    )}
+              </p>
+              {links.map((l) => (
+                <a class="row" href={l.url}>
+                  {l.label}
+                  <span>{l.ext}　↓</span>
+                </a>
+              ))}
+              <a class="hash" href={hash}>
+                SHA-256 ↓
+              </a>
+            </article>
+          ))}
+        </div>
+        <p>
+          Linux GTK 4.14+ · macOS {t("未公证", "not notarized")}{" "}
+          <a href={repo}>{t("全部版本", "All releases")} ↗</a>
+        </p>
+      </section>
+      <section id="docker">
+        <small>02 / DOCKER　·　LINUX AMD64 + ARM64</small>
+        <h2>
+          {t("部署", "Deploy")} Core <em>v{version}</em>
+        </h2>
+        <p>
+          {t(
+            "首次安装：将 /volume1/music 换成真实曲库路径，确保 UID 10001 有读取权限。在 Linux 主机执行以下命令，最后一行会获取管理员 PIN。",
+            "First install: replace /volume1/music with your library path, readable by UID 10001. Run on Linux to start Core and retrieve the admin PIN.",
+          )}
+        </p>
+        <div class="shell">
+          <button
+            type="button"
+            data-ok={t("已复制", "Copied")}
+            data-fail={t("请手动复制", "Copy manually")}
+          >
+            {t("复制命令", "Copy")}
+          </button>
+          <pre tabindex="0"><code>{cmd}</code></pre>
+        </div>
+        <p>
+          {t("在主机打开", "On the host open")}{" "}
+          <a href="http://127.0.0.1:7878">127.0.0.1:7878</a>。
+          {t(
+            "默认仅本机访问。远程管理可用 SSH 隧道；原生客户端另需配置 TLS。升级前请备份 data。",
+            "Local only by default. Use an SSH tunnel for remote administration. Native clients require TLS configuration. Back up data before upgrading.",
+          )}
+        </p>
+      </section>
+      <section id="plans">
+        <small>03 / CHERRYSTORE</small>
+        <h2>{price}</h2>
+        <div class="cols tiers">
+          {tiers.map(([name, desc], i) => {
+            const plan = offers.find((o) => o.tier === i + 1);
+            return (
+              <article>
+                <h3>{name}</h3>
+                <b>{i ? (plan?.price ?? "—") : "¥0"}</b>
+                {plan && (
+                  <span>
+                    {" "}
+                    / {plan.days}
+                    {t(" 天", " days")}{" "}
+                    {plan.renew && t(" · 续费 ", " · Renew ") + plan.renew}
+                  </span>
+                )}
+                <p>{desc}</p>
+              </article>
+            );
+          })}
+        </div>
+        <p>
+          {t(
+            "价格来自樱桃软件商店，以结算页为准。在 Core「关于 → 版本与升级」查看当前授权、购买或导入 .vk 授权文件。",
+            "Prices from CherryStore. Final price at checkout. In Core → About → Editions & upgrades, view your license, purchase or import a .vk file.",
+          )}
+        </p>
+      </section>
+    </main>
+    <footer>
+      韵声 Yunn <a href={base + "LICENSE"}>AGPL-3.0</a>
+      <a href={repo}>GitHub ↗</a>
+    </footer>
+    <script>
+      const button = document.querySelector("button")!;
+      button.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(
+            document.querySelector("code")!.textContent!,
+          );
+          button.textContent = button.dataset.ok!;
+        } catch {
+          button.textContent = button.dataset.fail!;
+        }
+      };
+    </script>
+  </body>
+</html>
