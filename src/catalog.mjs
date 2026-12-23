@@ -37,7 +37,7 @@ const releases = api(
     (r) =>
       !r.draft &&
       !r.prerelease &&
-      /^(desktop|core)-v\d+\.\d+\.\d+$/.test(r.tag_name),
+      /^(desktop|core|android|ipados|ios)-v\d+\.\d+\.\d+$/.test(r.tag_name),
   )
   .sort((a, b) =>
     b.tag_name
@@ -51,6 +51,7 @@ export const groups = ["client", "bridge"].map((kind, i) => {
   const checksum = i ? "BRIDGE-SHA256SUMS" : "SHA256SUMS";
   const release = releases.find(
     (r) =>
+      /^(desktop|core)-/.test(r.tag_name) &&
       (!i || r.tag_name.startsWith("core-")) &&
       [...files, checksum].every((f) =>
         r.assets.some(
@@ -72,3 +73,29 @@ export const groups = ["client", "bridge"].map((kind, i) => {
     })),
   };
 });
+
+export const mobile = ["android", "ipados", "ios"].flatMap((platform) => {
+  const ext = platform === "android" ? "apk" : "ipa";
+  const file = `yunn-client-${platform}-arm64.${ext}`;
+  const sums = `${platform.toUpperCase()}-SHA256SUMS`;
+  const release = releases.find(
+    (r) =>
+      r.tag_name.startsWith(platform + "-v") &&
+      [file, sums].every((name) =>
+        r.assets.some(
+          (a) => a.name === name && a.state === "uploaded" && a.size > 0,
+        ),
+      ),
+  );
+  if (!release) return [];
+  const base = `${repo}/download/${release.tag_name}/`;
+  return [
+    {
+      platform,
+      version: release.tag_name.split("-v")[1],
+      url: base + file,
+      hash: base + sums,
+    },
+  ];
+});
+export const android = mobile.find((item) => item.platform === "android");

@@ -1,7 +1,7 @@
 ---
 import "@fontsource-variable/manrope";
 import "../style.css";
-import { groups, repo } from "../catalog.mjs";
+import { android, mobile, groups, repo } from "../catalog.mjs";
 import { offers, date } from "../snapshot.json";
 import { version } from "../metadata.mjs";
 export function getStaticPaths() {
@@ -138,7 +138,7 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           <dt>
             Client{" "}
             <span>
-              {t("选歌与播放 · 网页或桌面", "Player · Web or desktop")}
+              {t("选歌与播放 · 网页或原生", "Player · Web or native")}
             </span>
           </dt>
           <dd>
@@ -238,6 +238,51 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
       <section id="downloads">
         <small>01 / DOWNLOADS</small>
         <h2>{t("选择播放设备", "Choose your player")}</h2>
+        {android && (
+          <article class="android" id="android">
+            <div>
+              <h3>
+                Android <em>v{android.version}</em>
+              </h3>
+              <p>
+                {t(
+                  "Android 8.0 及以上 · ARM64 · 需专业版或旗舰版。安装后请使用 Core 原生地址配对。",
+                  "Android 8.0+ · ARM64 · Requires Pro or Ultimate. Pair with the native Core address after installation.",
+                )}
+              </p>
+              <small>
+                {t("开发者：虫子樱桃", "Developer: 虫子樱桃")} ·{" "}
+                <a href="mailto:czytcn@gmail.com">czytcn@gmail.com</a>
+              </small>
+            </div>
+            <div>
+              <a class="primary" href={android.url}>
+                {t("下载 Android APK", "Download Android APK")} ↓
+              </a>
+              <a class="hash" href={android.hash}>
+                Android SHA-256 ↓
+              </a>
+            </div>
+          </article>
+        )}
+        {mobile
+          .filter((item) => item.platform !== "android")
+          .map((item) => (
+            <article class="android">
+              <h3>
+                {item.platform === "ipados" ? "iPad" : "iPhone"}{" "}
+                <em>v{item.version}</em>
+              </h3>
+              <div>
+                <a class="primary" href={item.url}>
+                  {t("下载", "Download")} IPA ↓
+                </a>
+                <a class="hash" href={item.hash}>
+                  SHA-256 ↓
+                </a>
+              </div>
+            </article>
+          ))}
         <div class="cols">
           {groups.map(({ kind, version, hash, links }, i) => (
             <article>
