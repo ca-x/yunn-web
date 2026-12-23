@@ -1,0 +1,30 @@
+name: Import public releases
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: choice
+        options: [core-v0.3.15, desktop-v0.3.16, desktop-v0.3.17]
+        required: true
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ca-x/yunn-web
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            core-v0.3.15|desktop-v0.3.16|desktop-v0.3.17) ;;
+            *) exit 1;;
+          esac
+          gh release download "$TAG" -R ca-x/yunn
+          sha256sum --strict -c SHA256SUMS
+          if [[ $TAG == core-* ]]; then sha256sum --strict -c BRIDGE-SHA256SUMS; fi
+          curl -fsSL --retry 3 "https://codeload.github.com/ca-x/yunn/tar.gz/refs/tags/$TAG" -o "yunn-source-$TAG.tar.gz"
+          tar tzf "yunn-source-$TAG.tar.gz" >/dev/null
+          gh release create "$TAG" --target main --title "Yunn ${TAG#*-v}" --notes "Official binaries. Verify SHA256SUMS before use. Corresponding software source: yunn-source-$TAG.tar.gz (AGPL-3.0). GitHub's automatic archives contain only the website." ./*
