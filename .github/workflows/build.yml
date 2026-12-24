@@ -21,6 +21,7 @@ concurrency:
   group: yunn-${{ inputs.tag }}
   cancel-in-progress: false
 env:
+  CARGO_NET_RETRY: '5'
   CARGO_INCREMENTAL: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
   CARGO_PROFILE_TEST_DEBUG: '0'
@@ -135,8 +136,6 @@ jobs:
     needs: resolve
     if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'server')
     environment: source-read
-    env:
-      YUNN_CARGO: cargo
     runs-on: ubuntu-latest
     steps:
       - *source
@@ -151,6 +150,23 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy,rustfmt
+      # Never export private compiler outputs or consume public Actions caches.
+      # mbx 2.5.1 has no x86_64 Darwin binary; Cargo also covers install failures.
+      - &mbx
+        name: Set up runner-local mbx
+        id: mbx
+        if: github.run_attempt == '1' && (runner.os != 'macOS' || runner.arch == 'ARM64')
+        continue-on-error: true
+        uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed # v1
+        with:
+          version: '2.5.1'
+          backend: local
+          empty-volume-fallback: 'false'
+          incremental: 'false'
+      - &select-tool
+        name: Select Rust build driver
+        shell: bash
+        run: echo "YUNN_CARGO=${{ steps.mbx.outcome == 'success' && 'mbx' || 'cargo' }}" >> "$GITHUB_ENV"
       - run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
@@ -191,7 +207,7 @@ jobs:
           export YUNN_CHROME="$(command -v google-chrome)"
           test -x "$YUNN_CHROME"
           export YUNN_TEST_FLAC="$RUNNER_TEMP/music.flac"
-          cargo test --locked -p yunn-audio browser_fixture -- --ignored
+          "$YUNN_CARGO" test --locked -p yunn-audio browser_fixture -- --ignored
           YUNN_TEST_MULTIDISC=1 python verification/m02/browser.py
       - uses: actions/upload-artifact@v4
         with:
@@ -297,6 +313,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy,rustfmt
+      - *mbx
+      - *select-tool
       - run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
@@ -308,40 +326,62 @@ jobs:
       - run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
-          cargo clippy --manifest-path app/Cargo.toml --locked --workspace --all-targets -- -D warnings
+          "$YUNN_CARGO" clippy --manifest-path app/Cargo.toml --locked --workspace --all-targets -- -D warnings
       - run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
-          cargo test --manifest-path app/Cargo.toml --locked --workspace
+          "$YUNN_CARGO" test --manifest-path app/Cargo.toml --locked --workspace
       - name: Drive NSH through the ALSA null sink
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
           export YUNN_TEST_FLAC="$RUNNER_TEMP/music.flac"
-          cargo test --locked -p yunn-audio browser_fixture -- --ignored
+          "$YUNN_CARGO" test --locked -p yunn-audio browser_fixture -- --ignored
           export ALSA_CONFIG_PATH="$PWD/app/tests/alsa-null.conf"
-          cargo test --manifest-path app/Cargo.toml --locked -p yunn-output --lib -- --ignored --test-threads=1
-          cargo test --manifest-path app/Cargo.toml --locked --test audio -- --ignored --test-threads=1
-          cargo build --manifest-path app/Cargo.toml --locked --bin yunn-desktop --example library_check
+          "$YUNN_CARGO" test --manifest-path app/Cargo.toml --locked -p yunn-output --lib -- --ignored --test-threads=1
+          "$YUNN_CARGO" test --manifest-path app/Cargo.toml --locked --test audio -- --ignored --test-threads=1
+          "$YUNN_CARGO" build --manifest-path app/Cargo.toml --locked --bin yunn-desktop --example library_check
           export YUNN_TEST_LIBRARY="$PWD/app/target/debug/examples/library_check"
           export YUNN_TEST_DESKTOP="$PWD/app/target/debug/yunn-desktop"
-          cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
-          YUNN_TEST_TRUSTED=1 cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
-          YUNN_TEST_TRUSTED=1 YUNN_TEST_LAN=1 cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
-          YUNN_TEST_PASSWORD_MODE=1 cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
-          YUNN_AUDIO_QUALITY=opus cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          "$YUNN_CARGO" test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          YUNN_TEST_TRUSTED=1 "$YUNN_CARGO" test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          YUNN_TEST_TRUSTED=1 YUNN_TEST_LAN=1 "$YUNN_CARGO" test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          YUNN_TEST_PASSWORD_MODE=1 "$YUNN_CARGO" test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          YUNN_AUDIO_QUALITY=opus "$YUNN_CARGO" test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+      - &desktop-build
+        name: Build CLI and desktop with shared local outputs
+        shell: bash
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: |
+          set -euo pipefail
+          BUILD_TOOL=$YUNN_CARGO
+          echo "Building ${TARGET:-native} with $BUILD_TOOL on $(uname -m)"
+          for component in cli desktop; do
+            if [[ $component == cli ]]; then
+              args=(-p yunn-client)
+            else
+              args=(--manifest-path app/Cargo.toml --workspace --bins)
+            fi
+            if [[ -n ${TARGET:-} ]]; then args+=(--target "$TARGET"); fi
+            echo "Compiling $component"
+            if ! "$BUILD_TOOL" build --locked --release "${args[@]}" >"$RUNNER_TEMP/$component.log" 2>&1; then
+              [[ $BUILD_TOOL == mbx ]] || exit 1
+              echo "::warning::mbx build failed; retrying with Cargo"
+              BUILD_TOOL=cargo
+              cargo build --locked --release "${args[@]}" >"$RUNNER_TEMP/$component-cargo.log" 2>&1
+            fi
+          done
       - name: Package Linux ${{ matrix.arch }} desktop and CLI
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
           test "$(uname -m)" = "${{ matrix.machine }}"
-          cargo build --locked --release -p yunn-client
-          cargo build --manifest-path app/Cargo.toml --locked --release --workspace --bins
-          for binary in target/release/yunn-client app/target/release/yunn-{desktop,play}; do
+          for binary in target/release/yunn-client target/release/yunn-{desktop,play}; do
             "$binary" --version
           done
           mkdir client
-          cp target/release/yunn-client app/target/release/yunn-{desktop,play} docs/{desktop,core,bridge}.md crates/audio/licenses/{opus-pure,symphonia-add-ons}.txt app/licenses/{nsh-icon,nsh-icon-lucide,dsp,quickjs}.txt client/
+          cp target/release/yunn-client target/release/yunn-{desktop,play} docs/{desktop,core,bridge}.md crates/audio/licenses/{opus-pure,symphonia-add-ons}.txt app/licenses/{nsh-icon,nsh-icon-lucide,dsp,quickjs}.txt client/
           tar -czf yunn-client-linux-${{ matrix.arch }}.tar.gz -C client .
       - uses: actions/upload-artifact@v4
         with:
@@ -360,7 +400,7 @@ jobs:
           - {arch: arm64, target: aarch64-pc-windows-msvc, machine: '0xaa64'}
     runs-on: windows-latest
     env:
-      CARGO_BUILD_TARGET: ${{ matrix.target }}
+      TARGET: ${{ matrix.target }}
     steps:
       - *source
       - *identity
@@ -368,20 +408,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - *mbx
+      - *select-tool
       - uses: bufbuild/buf-setup-action@v1
         with:
           version: '1.76.0'
           github_token: ${{ github.token }}
-      - run: |
-          cargo build --locked --release -p yunn-client *> "$env:RUNNER_TEMP/step.log"
-      - run: |
-          cargo build --manifest-path app/Cargo.toml --locked --release --workspace --bins *> "$env:RUNNER_TEMP/step.log"
+      - *desktop-build
       - run: |
           python -m pip install pefile==2024.8.26
       - name: Verify Windows application icons
         run: |
           Add-Type -AssemblyName System.Drawing
-          foreach ($path in @('target/${{ matrix.target }}/release/yunn-client.exe', 'app/target/${{ matrix.target }}/release/yunn-play.exe', 'app/target/${{ matrix.target }}/release/yunn-desktop.exe')) {
+          foreach ($path in @('target/${{ matrix.target }}/release/yunn-client.exe', 'target/${{ matrix.target }}/release/yunn-play.exe', 'target/${{ matrix.target }}/release/yunn-desktop.exe')) {
             $file = (Resolve-Path $path).Path
             python -c "import pefile,sys; assert pefile.PE(sys.argv[1], fast_load=True).FILE_HEADER.Machine == ${{ matrix.machine }}" $file
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -397,7 +436,7 @@ jobs:
           }
       - name: Package portable Windows ${{ matrix.arch }} client
         run: |
-          $files = @('target/${{ matrix.target }}/release/yunn-client.exe', 'app/target/${{ matrix.target }}/release/yunn-play.exe', 'app/target/${{ matrix.target }}/release/yunn-desktop.exe', 'docs/desktop.md', 'docs/core.md', 'docs/bridge.md')
+          $files = @('target/${{ matrix.target }}/release/yunn-client.exe', 'target/${{ matrix.target }}/release/yunn-play.exe', 'target/${{ matrix.target }}/release/yunn-desktop.exe', 'docs/desktop.md', 'docs/core.md', 'docs/bridge.md')
           $files += @('crates/audio/licenses/opus-pure.txt', 'crates/audio/licenses/symphonia-add-ons.txt', 'app/licenses/nsh-icon.txt', 'app/licenses/nsh-icon-lucide.txt', 'app/licenses/dsp.txt', 'app/licenses/quickjs.txt')
           Compress-Archive -LiteralPath $files -DestinationPath yunn-client-windows-${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@v4
@@ -409,8 +448,9 @@ jobs:
     needs: resolve
     if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
     environment: source-read
-    # The ARM runner pool may drop queued jobs. Build both slices on Intel.
-    runs-on: macos-26-intel
+    # Switch pools on rerun if the ARM runner is unavailable or disconnects.
+    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
@@ -423,6 +463,7 @@ jobs:
       TARGET: ${{ matrix.target }}
       ARCH: ${{ matrix.arch }}
       MACOSX_DEPLOYMENT_TARGET: '13.0'
+      CARGO_BUILD_JOBS: '3'
     steps:
       - *source
       - *identity
@@ -433,15 +474,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      # MBX 2.5.1 has no Darwin x86_64 binary. Share Cargo artifacts across workspaces.
-      - run: |
-          exec >"$RUNNER_TEMP/step.log" 2>&1
-          set -eo pipefail
-          cargo build --locked --release -p yunn-client --target "$TARGET"
-      - run: |
-          exec >"$RUNNER_TEMP/step.log" 2>&1
-          set -eo pipefail
-          cargo build --manifest-path app/Cargo.toml --target-dir "$PWD/target" --locked --release --workspace --bins --target "$TARGET"
+      - *mbx
+      - *select-tool
+      - *desktop-build
       - run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
@@ -465,15 +500,14 @@ jobs:
             target: aarch64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: macos-26-intel
+          - os: macos-26
             target: aarch64-apple-darwin
-          - os: macos-26-intel
+          - os: macos-26
             target: x86_64-apple-darwin
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-26' && github.run_attempt != '1' && 'macos-26-intel' || matrix.os }}
     timeout-minutes: 65
     env:
       TARGET: ${{ matrix.target }}
-      BUILD_TOOL: cargo
     defaults:
       run:
         shell: bash
@@ -488,34 +522,36 @@ jobs:
         with:
           targets: ${{ matrix.target }}
           components: clippy
+      - *mbx
+      - *select-tool
       - if: runner.os == 'Linux'
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
           sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev
-      - name: Test Bridge (compile tests for cross-built macOS ARM64)
+      - name: Test Bridge (compile only for cross targets)
         timeout-minutes: 25
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
           args=()
-          if [[ $TARGET == aarch64-apple-darwin && $(uname -m) == x86_64 ]]; then
+          if [[ $TARGET != "$(rustc -vV | sed -n 's/^host: //p')" ]]; then
             args+=(--target "$TARGET" --no-run)
           fi
-          "$BUILD_TOOL" test --locked -p yunn-bridge -p yunn-bridge-link "${args[@]}"
+          "$YUNN_CARGO" test --locked -p yunn-bridge -p yunn-bridge-link "${args[@]}"
       - if: runner.os == 'Linux'
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
-          ALSA_CONFIG_PATH="$PWD/app/tests/alsa-null.conf" cargo test --locked -p yunn-bridge alsa_null_output -- --ignored
+          ALSA_CONFIG_PATH="$PWD/app/tests/alsa-null.conf" "$YUNN_CARGO" test --locked -p yunn-bridge alsa_null_output -- --ignored
       - run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
-          $BUILD_TOOL clippy --locked -p yunn-bridge -p yunn-bridge-link --target "$TARGET" --all-targets -- -D warnings
+          "$YUNN_CARGO" clippy --locked -p yunn-bridge -p yunn-bridge-link --target "$TARGET" --all-targets -- -D warnings
       - run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
-          $BUILD_TOOL build --locked --release -p yunn-bridge --target "$TARGET"
+          "$YUNN_CARGO" build --locked --release -p yunn-bridge --target "$TARGET"
       - name: Package executable and instructions
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
@@ -557,6 +593,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
+      - *mbx
+      - *select-tool
       - name: Prepare SDK and NDK
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
