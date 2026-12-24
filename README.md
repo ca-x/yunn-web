@@ -10,3 +10,9 @@ Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-cl
 
 `clients.json` 只输出完整移动端的最新版本号，如 `{"android":"0.3.18"}`。预留 `ios` 和 `ipados`：使用 `<平台>-vX.Y.Z`、`yunn-client-<平台>-arm64.ipa` 和大写平台名加 `-SHA256SUMS`；仅用于允许分发的安装包。
 构建时验证完整客户端 Release 的 Ed25519 签名与附件信息，原样分发 desktop/ 和 android/ 下的 latest.json、latest.json.sig。
+
+## Release automation
+
+`Watch Yunn release tags` polls the private repository every 15 minutes (GitHub may delay schedules). Run it manually for immediate discovery. Only stable tags after 0.3.22 are eligible. `server-v` builds Core, `desktop-v` desktop and Android, `android-v` Android, `bridge-v` Bridge and `core-v` all targets. Never move a release tag. Retry failed jobs on the original run; do not overwrite published versions.
+
+`Build Yunn` on main: `check` tests access and key identities, `build` tests compilation without publishing, `publish` releases the pinned tag. Protect main and restrict the `source-read`, `binary-sign` and `image-publish` environments to main. The read-only deploy key is only for source access. Signing jobs use public scripts and isolated signing credentials. Grant this repository Actions Write access to the existing public GHCR package; no cross-repository PAT is required. Image revision tags `image-vX.Y.Z` point to website commits, with the source SHA in the annotation.

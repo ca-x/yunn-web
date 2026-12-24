@@ -20,6 +20,10 @@ permissions:
 concurrency:
   group: yunn-${{ inputs.tag }}
   cancel-in-progress: false
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
 jobs:
   resolve:
     if: github.ref == 'refs/heads/main' && github.repository == 'ca-x/yunn-web'
@@ -49,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: source-read
     steps:
-      -
+      - &source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: ca-x/yunn
@@ -57,7 +61,7 @@ jobs:
           ssh-key: ${{ secrets.SRC_DEPLOY_KEY }}
           persist-credentials: false
           fetch-depth: 1
-      -
+      - &identity
         name: Verify source commit and workspace versions
         shell: bash
         env:
@@ -66,7 +70,8 @@ jobs:
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$PIN"
-          python3 - <<'PY'
+          py=python3; if [[ $RUNNER_OS == Windows ]]; then py=python; fi
+          $py - <<'PY'
           import pathlib, tomllib, os
           for file in ('Cargo.toml','app/Cargo.toml'):
               if tomllib.loads(pathlib.Path(file).read_text())['workspace']['package']['version'] != os.environ['VERSION']:
@@ -78,7 +83,7 @@ jobs:
     environment: binary-sign
     runs-on: ubuntu-latest
     steps:
-      -
+      - &website
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
@@ -113,3 +118,681 @@ jobs:
           if [[ $url == /v2/* ]]; then url="$registry$url"; fi
           [[ $url == "$registry/v2/$path/blobs/uploads/"* ]]
           curl -fsS -o /dev/null -X DELETE -H "Authorization: Bearer $token" "$url"
+  verify:
+    needs: resolve
+    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'server')
+    environment: source-read
+    env:
+      YUNN_CARGO: cargo
+    runs-on: ubuntu-latest
+    steps:
+      - *source
+      - *identity
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: '1.76.0'
+          github_token: ${{ github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy,rustfmt
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          rustup target add wasm32-unknown-unknown
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          npm ci && npm run build
+        working-directory: web
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          npm ci --ignore-scripts && npm test && npm run --silent schema > "$RUNNER_TEMP/plugin-v1.schema.json"
+        working-directory: sdk
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          YUNN_EMBED_WEB=1 bash scripts/check-protocol.sh
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          YUNN_MUSIC_DIR=/volume1/music docker compose config --quiet
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          YUNN_MUSIC_DIR=/volume1/music YUNN_TLS_DIR=/etc/yunn-tls docker compose -f compose.yaml -f compose.native.yaml config --quiet
+      - name: Play through the embedded Core and open administration
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          python3 -m venv "$RUNNER_TEMP/ui"
+          source "$RUNNER_TEMP/ui/bin/activate"
+          python -m pip install playwright==1.66.0
+          export YUNN_CHROME="$(command -v google-chrome)"
+          test -x "$YUNN_CHROME"
+          export YUNN_TEST_FLAC="$RUNNER_TEMP/music.flac"
+          cargo test --locked -p yunn-audio browser_fixture -- --ignored
+          YUNN_TEST_MULTIDISC=1 python verification/m02/browser.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan-fixture
+          path: ${{ runner.temp }}/music.flac
+          retention-days: 1
+          if-no-files-found: error
+  linux:
+    needs: [resolve, verify]
+    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'server')
+    environment: source-read
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      PLATFORM: linux/${{ matrix.arch }}
+      IMAGE: yunn-core:${{ needs.resolve.outputs.revision }}-${{ matrix.arch }}
+      NAME: yunn-core-linux-${{ matrix.arch }}
+    steps:
+      - *source
+      - *identity
+      - uses: docker/setup-buildx-action@v3
+      - name: Require public verification key
+        env:
+          YUNN_MASTER_KEY: ${{ vars.YUNN_MASTER_KEY }}
+        run: ': "${YUNN_MASTER_KEY:?set the repository public verification key}"'
+      - name: Build runtime without exporting layers or build records
+        env:
+          YUNN_MASTER_KEY: ${{ vars.YUNN_MASTER_KEY }}
+          PIN: ${{ needs.resolve.outputs.revision }}
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          docker buildx build --load --platform "$PLATFORM" -t "$IMAGE" --build-arg YUNN_MASTER_KEY --label "org.opencontainers.image.revision=$PIN" --label "org.opencontainers.image.source=https://github.com/ca-x/yunn-web" .
+          if [[ ${{ inputs.mode }} == build ]]; then exit 0; fi
+          docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'test ! -d /dsp/src'
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          docker run --platform "$PLATFORM" --rm "$IMAGE" check-build
+      - uses: actions/download-artifact@v4
+        with:
+          name: scan-fixture
+          path: ${{ runner.temp }}/fixture
+      - name: Verify Compose music mount and repeat scan
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          export YUNN_IMAGE="$IMAGE" YUNN_UID="$(id -u)" YUNN_GID="$(id -g)"
+          export YUNN_MUSIC_DIR="$RUNNER_TEMP/Music Library" YUNN_DATA_DIR="$RUNNER_TEMP/core-data"
+          mkdir -p "$YUNN_MUSIC_DIR/Artist/Album" "$YUNN_DATA_DIR"
+          cp "$RUNNER_TEMP/fixture/music.flac" "$YUNN_MUSIC_DIR/Artist/Album/cloud.flac"
+          trap 'docker compose down' EXIT
+          for pass in 1 2; do
+            docker compose run --rm -T core scan /etc/yunn.toml
+          done
+          python3 - <<'PY'
+          import os, sqlite3
+          with sqlite3.connect('file:' + os.environ['YUNN_DATA_DIR'] + '/core.sqlite3?mode=ro', uri=True) as database:
+              assert database.execute('SELECT title FROM tracks').fetchall() == [('Cloud',)]
+              assert database.execute('SELECT library_revision FROM core_state').fetchone() == (1,)
+          PY
+      - name: Export only tested runtime
+        if: inputs.mode == 'publish'
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          mkdir out
+          docker save "$IMAGE" | gzip > "out/$NAME-docker.tar.gz"
+          (cd out && sha256sum ./*.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'publish'
+        with:
+          retention-days: 3
+          name: ${{ env.NAME }}
+          path: out/
+          compression-level: 0
+          if-no-files-found: error
+  audio:
+    needs: resolve
+    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
+    environment: source-read
+    runs-on: ubuntu-latest
+    steps:
+      - *source
+      - *identity
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: '1.76.0'
+          github_token: ${{ github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy,rustfmt
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libgtk-4-dev
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          cargo fmt --manifest-path app/Cargo.toml --all --check
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          cargo clippy --manifest-path app/Cargo.toml --locked --workspace --all-targets -- -D warnings
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          cargo test --manifest-path app/Cargo.toml --locked --workspace
+      - name: Drive NSH through the ALSA null sink
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          export YUNN_TEST_FLAC="$RUNNER_TEMP/music.flac"
+          cargo test --locked -p yunn-audio browser_fixture -- --ignored
+          export ALSA_CONFIG_PATH="$PWD/app/tests/alsa-null.conf"
+          cargo test --manifest-path app/Cargo.toml --locked -p yunn-output --lib -- --ignored --test-threads=1
+          cargo test --manifest-path app/Cargo.toml --locked --test audio -- --ignored --test-threads=1
+          cargo build --manifest-path app/Cargo.toml --locked --bin yunn-desktop --example library_check
+          export YUNN_TEST_LIBRARY="$PWD/app/target/debug/examples/library_check"
+          export YUNN_TEST_DESKTOP="$PWD/app/target/debug/yunn-desktop"
+          cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          YUNN_TEST_TRUSTED=1 cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          YUNN_TEST_TRUSTED=1 YUNN_TEST_LAN=1 cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          YUNN_TEST_PASSWORD_MODE=1 cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+          YUNN_AUDIO_QUALITY=opus cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
+      - name: Package Linux x64 desktop and CLI
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          cargo build --locked --release -p yunn-client
+          cargo build --manifest-path app/Cargo.toml --locked --release --workspace --bins
+          for binary in target/release/yunn-client app/target/release/yunn-{desktop,play}; do
+            "$binary" --version
+          done
+          mkdir client
+          cp target/release/yunn-client app/target/release/yunn-{desktop,play} docs/{desktop,core,bridge}.md crates/audio/licenses/{opus-pure,symphonia-add-ons}.txt app/licenses/{nsh-icon,nsh-icon-lucide,dsp,quickjs}.txt client/
+          tar -czf yunn-client-linux-amd64.tar.gz -C client .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yunn-client-linux-amd64
+          path: yunn-client-linux-amd64.tar.gz
+          if-no-files-found: error
+  windows:
+    needs: resolve
+    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
+    environment: source-read
+    runs-on: windows-latest
+    steps:
+      - *source
+      - *identity
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: '1.76.0'
+          github_token: ${{ github.token }}
+      - run: |
+          cargo build --locked --release -p yunn-client *> "$env:RUNNER_TEMP/step.log"
+      - run: |
+          cargo build --manifest-path app/Cargo.toml --locked --release --workspace --bins *> "$env:RUNNER_TEMP/step.log"
+      - run: |
+          python -m pip install pefile==2024.8.26
+      - name: Verify Windows application icons
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($path in @('target/release/yunn-client.exe', 'app/target/release/yunn-play.exe', 'app/target/release/yunn-desktop.exe')) {
+            $file = (Resolve-Path $path).Path
+            & $file --version | Out-Host
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($file)
+            if (!$icon) { throw "No application icon in $file" }
+            $icon.Dispose()
+            python scripts/check-windows-icon.py $file
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Package portable Windows x64 client
+        run: |
+          $files = @('target/release/yunn-client.exe', 'app/target/release/yunn-play.exe', 'app/target/release/yunn-desktop.exe', 'docs/desktop.md', 'docs/core.md', 'docs/bridge.md')
+          $files += @('crates/audio/licenses/opus-pure.txt', 'crates/audio/licenses/symphonia-add-ons.txt', 'app/licenses/nsh-icon.txt', 'app/licenses/nsh-icon-lucide.txt', 'app/licenses/dsp.txt', 'app/licenses/quickjs.txt')
+          Compress-Archive -LiteralPath $files -DestinationPath yunn-client-windows-amd64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yunn-client-windows-amd64
+          path: yunn-client-windows-amd64.zip
+          if-no-files-found: error
+  macos:
+    needs: resolve
+    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
+    environment: source-read
+    # The ARM runner pool may drop queued jobs. Build both slices on Intel.
+    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: amd64
+            target: x86_64-apple-darwin
+    env:
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    steps:
+      - *source
+      - *identity
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: '1.76.0'
+          github_token: ${{ github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      # MBX 2.5.1 has no Darwin x86_64 binary. Share Cargo artifacts across workspaces.
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          cargo build --locked --release -p yunn-client --target "$TARGET"
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          cargo build --manifest-path app/Cargo.toml --target-dir "$PWD/target" --locked --release --workspace --bins --target "$TARGET"
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          bash scripts/package-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yunn-client-macos-${{ matrix.arch }}
+          path: yunn-client-macos-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+  package:
+    needs: resolve
+    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'bridge')
+    environment: source-read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-26-intel
+            target: aarch64-apple-darwin
+          - os: macos-26-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    env:
+      TARGET: ${{ matrix.target }}
+      BUILD_TOOL: cargo
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - *source
+      - *identity
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: '1.76.0'
+          github_token: ${{ github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+          components: clippy
+      - if: runner.os == 'Linux'
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev
+      - name: Test Bridge (compile tests for cross-built macOS ARM64)
+        timeout-minutes: 25
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          args=()
+          if [[ $TARGET == aarch64-apple-darwin && $(uname -m) == x86_64 ]]; then
+            args+=(--target "$TARGET" --no-run)
+          fi
+          "$BUILD_TOOL" test --locked -p yunn-bridge -p yunn-bridge-link "${args[@]}"
+      - if: runner.os == 'Linux'
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          ALSA_CONFIG_PATH="$PWD/app/tests/alsa-null.conf" cargo test --locked -p yunn-bridge alsa_null_output -- --ignored
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          $BUILD_TOOL clippy --locked -p yunn-bridge -p yunn-bridge-link --target "$TARGET" --all-targets -- -D warnings
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          $BUILD_TOOL build --locked --release -p yunn-bridge --target "$TARGET"
+      - name: Package executable and instructions
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          binary=yunn-bridge
+          if [[ $RUNNER_OS == Windows ]]; then binary=yunn-bridge.exe; fi
+          executable="target/$TARGET/release/$binary"
+          if [[ $RUNNER_OS == macOS ]]; then
+            arch=${TARGET%%-*}
+            test "$(lipo -archs "$executable")" = "${arch/aarch64/arm64}"
+          fi
+          if [[ $TARGET == "$(rustc -vV | sed -n 's/^host: //p')" ]]; then
+            "$executable" --version
+          fi
+          mkdir package
+          cp "$executable" docs/bridge.md crates/audio/licenses/symphonia-add-ons.txt package/
+          tar czf "yunn-bridge-$TARGET.tar.gz" -C package .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yunn-bridge-${{ matrix.target }}
+          path: yunn-bridge-*.tar.gz
+          if-no-files-found: error
+  build:
+    needs: resolve
+    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'android' || needs.resolve.outputs.lane == 'desktop')
+    environment: source-read
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - *source
+      - *identity
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: '1.76.0'
+          github_token: ${{ github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Prepare SDK and NDK
+        run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          if [[ ! -x $ANDROID_HOME/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin/clang || ! -x $ANDROID_HOME/build-tools/35.0.0/aapt2 || ! -f $ANDROID_HOME/platforms/android-35/android.jar ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.3.13750724'
+          fi
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          sudo apt-get update && sudo apt-get install -y libasound2-dev libgtk-4-dev
+      - run: |
+          exec >"$RUNNER_TEMP/step.log" 2>&1
+          set -eo pipefail
+          scripts/build-android.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: |
+            dist/unsigned.apk
+            dist/version
+          retention-days: 3
+  publish:
+    needs: [resolve, linux]
+    if: inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    environment: image-publish
+    permissions:
+      packages: write
+    concurrency: yunn-core-ghcr
+    outputs:
+      revision: ${{ needs.resolve.outputs.revision }}
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - id: image
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yunn-core"
+          echo "REPOSITORY=$repo" >> "$GITHUB_ENV"
+          echo "VERSION=${TAG#*-v}" >> "$GITHUB_ENV"
+          echo "image=$repo:${TAG#*-v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yunn-core-linux-*
+          path: packages
+      - uses: docker/setup-buildx-action@v3
+      - name: Verify and load only the tested runtime images
+        env:
+          REVISION: ${{ needs.resolve.outputs.revision }}
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            name="yunn-core-linux-$arch"
+            (cd "packages/$name" && sha256sum -c SHA256SUMS)
+            docker load -i "packages/$name/$name-docker.tar.gz"
+            image="yunn-core:$REVISION-$arch"
+            test "$(docker inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = "linux/$arch"
+            test "$(docker inspect --format '{{.Config.User}}' "$image")" = '10001:10001'
+            test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$REVISION"
+            docker tag "$image" "$REPOSITORY:$VERSION-$arch"
+          done
+      - name: Refuse to overwrite a published version during recovery
+        run: |
+          set -euo pipefail
+          path=${REPOSITORY#ghcr.io/}
+          token=$(curl -fsS --retry 3 "https://ghcr.io/token?service=ghcr.io&scope=repository:$path:pull" | jq -er .token)
+          echo "::add-mask::$token"
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json' \
+            "https://ghcr.io/v2/$path/manifests/$VERSION")
+          test "$status" = 404 || { echo "Cannot recover $VERSION: GHCR returned $status"; exit 1; }
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish versioned multi-platform image
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            docker push "$REPOSITORY:$VERSION-$arch"
+          done
+          docker buildx imagetools create -t "$REPOSITORY:$VERSION" "$REPOSITORY:$VERSION-amd64" "$REPOSITORY:$VERSION-arm64"
+  verify-published:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify anonymous access and both architectures
+        env:
+          IMAGE: ${{ needs.publish.outputs.image }}
+          REVISION: ${{ needs.publish.outputs.revision }}
+        run: |
+          set -euo pipefail
+          : "${IMAGE:?missing published image}"
+          export DOCKER_CONFIG="$(mktemp -d)"
+          if ! docker manifest inspect "$IMAGE" > manifest.json; then
+            echo '::error::Check GHCR package visibility. Set yunn-core to Public, then rerun failed jobs.'
+            exit 1
+          fi
+          jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]' manifest.json
+          for arch in arm64 amd64; do
+            digest=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' manifest.json)
+            ref="${IMAGE%:*}@$digest"
+            docker pull --platform "linux/$arch" "$ref"
+            docker image inspect "$ref" | jq -e --arg arch "$arch" --arg revision "$REVISION" '
+              .[0] | .Os == "linux" and .Architecture == $arch and .Config.User == "10001:10001"
+              and .Config.Labels["org.opencontainers.image.revision"] == $revision'
+            if [[ $arch == amd64 ]]; then docker run --rm --platform linux/amd64 "$ref" check-build; fi
+          done
+  record-image:
+    needs: [resolve, verify-published]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Record verified image revision for external packagers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PIN: ${{ needs.resolve.outputs.revision }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          tag="image-v$VERSION"
+          api="repos/$GITHUB_REPOSITORY/git"
+          id=$(gh api "$api/tags" -f tag="$tag" -f message="Yunn source: $PIN" -f object="$GITHUB_SHA" -f type=commit --jq .sha)
+          gh api "$api/refs" -f ref="refs/tags/$tag" -f sha="$id"
+  release:
+    needs: [resolve, audio, windows, macos]
+    if: inputs.mode == 'publish'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    environment: binary-sign
+    env:
+      SOURCE_TAG: ${{ inputs.tag }}
+      PIN: ${{ needs.resolve.outputs.revision }}
+    steps:
+      - *website
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yunn-client-*
+          merge-multiple: true
+          path: clients
+      - run: python3 scripts/check-client-packages.py clients --group client
+      - name: Sign desktop update feed
+        working-directory: clients
+        env:
+          TAG: ${{ inputs.tag }}
+          UPDATE_KEY: ${{ secrets.YUNN_UPDATE_KEY }}
+        run: python3 ../scripts/sign-update.py desktop "$TAG"
+      - name: Publish desktop clients without waiting for Bridge or Docker
+        working-directory: clients
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ca-x/yunn-web
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ needs.resolve.outputs.revision }}
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict SHA256SUMS
+          title="Yunn Desktop ${TAG#desktop-v}"
+          extra="Desktop-only update; Core and Bridge are unchanged."
+          if [[ $TAG == core-v* ]]; then
+            title="Yunn ${TAG#core-v}"
+            extra="Bridge packages and BRIDGE-SHA256SUMS are uploaded separately. Core image: ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yunn-core:${TAG#core-v} (published independently)."
+          fi
+          gh release create "$TAG" --target main --title "$title" \
+            --notes "Desktop clients for Windows x64, Linux x64 (GTK 4.14+) and macOS Apple Silicon / Intel (ad hoc signed, not notarized). See SHA256SUMS. $extra Commit: $REVISION." \
+            SHA256SUMS yunn-client-*.zip yunn-client-*.tar.gz latest.json latest.json.sig
+  attach-bridge:
+    needs: [resolve, package, release]
+    if: inputs.mode == 'publish' && !cancelled() && needs.package.result == 'success' && (needs.resolve.outputs.lane == 'bridge' || needs.release.result == 'success')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      SOURCE_TAG: ${{ inputs.tag }}
+      PIN: ${{ needs.resolve.outputs.revision }}
+    steps:
+      - *website
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yunn-bridge-*
+          merge-multiple: true
+          path: packages
+      - run: python3 scripts/check-client-packages.py packages --group bridge
+      - name: Append Bridge packages without replacing desktop assets
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ca-x/yunn-web
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ needs.resolve.outputs.revision }}
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict BRIDGE-SHA256SUMS
+          if [[ $TAG == bridge-v* ]]; then
+            gh release create "$TAG" --target main --latest=false --notes "Bridge. Commit: $REVISION." yunn-bridge-*.tar.gz BRIDGE-SHA256SUMS
+            exit 0
+          fi
+          gh release view "$TAG" --json body --jq .body | grep -Fq "Commit: $REVISION."
+          gh release upload "$TAG" yunn-bridge-*.tar.gz BRIDGE-SHA256SUMS
+  android-release:
+    needs: [resolve, build]
+    if: inputs.mode == 'publish'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    environment: binary-sign
+    env:
+      SOURCE_TAG: ${{ inputs.tag }}
+      PIN: ${{ needs.resolve.outputs.revision }}
+    steps:
+      - *website
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-arm64
+          path: unsigned
+      - run: cp unsigned/{unsigned.apk,version} . && test "$(cat version)" = "${SOURCE_TAG#*-v}"
+      - name: Sign release and verify the pinned certificate
+        env:
+          STORE: ${{ secrets.YUNN_ANDROID_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.YUNN_ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          trap 'unlink "$key"' EXIT
+          printf '%s' "$STORE" | base64 -d > "$key"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=yunn-client-android-arm64.apk
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias yunn --ks-pass env:STORE_PASS --out "$apk" unsigned.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee verified.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: a1b3f64f4743cf20c6d9ba4c74a9628da0acc7c1de1676912baa31e71fcb9993' verified.txt
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          sha256sum "$apk" > ANDROID-SHA256SUMS
+      - name: Sign Android update feed
+        env:
+          UPDATE_KEY: ${{ secrets.YUNN_UPDATE_KEY }}
+        run: python3 scripts/sign-update.py android "android-v$(cat version)"
+      - name: Publish Android independently of desktop and Bridge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ca-x/yunn-web
+        run: |
+          set -euo pipefail
+          version=$(cat version)
+          source_tag=${SOURCE_TAG%-retry[0-9]}
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && ${source_tag#*-v} == "$version" ]]
+          tag="android-v$version"
+          if gh release view "$tag" --json body --jq .body > existing; then
+            grep -Fq "Commit: $PIN." existing
+            gh release download "$tag" --pattern 'yunn-client-android-arm64.apk' --pattern ANDROID-SHA256SUMS -D published
+            (cd published && sha256sum -c ANDROID-SHA256SUMS)
+            exit 0
+          fi
+          gh release create "$tag" --target main --latest=false --title "韵声 Android $version" \
+            --notes "Android 8.0+ · ARM64 · 正式签名。开发者：虫子樱桃 <czytcn@gmail.com>。需专业版或旗舰版 Core。Commit: $PIN." \
+            yunn-client-android-arm64.apk ANDROID-SHA256SUMS latest.json latest.json.sig
+  refresh-site:
+    needs: [release, attach-bridge, android-release, record-image]
+    if: always() && contains(needs.*.result, 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --repo ca-x/yunn-web --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

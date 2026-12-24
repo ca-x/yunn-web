@@ -1,0 +1,26 @@
+name: Watch Yunn release tags
+on:
+  schedule:
+    - cron: '9,24,39,54 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency: yunn-tag-discovery
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ca-x/yunn-web'
+    runs-on: ubuntu-latest
+    environment: source-read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: bash .github/ci/tags.sh
+        env:
+          SRC_DEPLOY_KEY: ${{ secrets.SRC_DEPLOY_KEY }}
+      - run: python3 .github/ci/tags.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WATCH: 'yes'

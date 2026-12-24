@@ -37,7 +37,7 @@ export const releases = api(
     (r) =>
       !r.draft &&
       !r.prerelease &&
-      /^(desktop|core|android|ipados|ios)-v\d+\.\d+\.\d+$/.test(r.tag_name),
+      /^(desktop|core|bridge|android|ipados|ios)-v\d+\.\d+\.\d+$/.test(r.tag_name),
   )
   .sort((a, b) =>
     b.tag_name
@@ -51,8 +51,7 @@ export const groups = ["client", "bridge"].map((kind, i) => {
   const checksum = i ? "BRIDGE-SHA256SUMS" : "SHA256SUMS";
   const release = releases.find(
     (r) =>
-      /^(desktop|core)-/.test(r.tag_name) &&
-      (!i || r.tag_name.startsWith("core-")) &&
+      (i ? /^(core|bridge)-/ : /^(desktop|core)-/).test(r.tag_name) &&
       [...files, checksum].every((f) =>
         r.assets.some(
           (a) => a.name === f && a.state === "uploaded" && a.size > 0,
