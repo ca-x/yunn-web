@@ -400,7 +400,7 @@ jobs:
           - {arch: arm64, target: aarch64-pc-windows-msvc, machine: '0xaa64'}
     runs-on: windows-latest
     env:
-      TARGET: ${{ matrix.target }}
+      CARGO_BUILD_TARGET: ${{ matrix.target }}
     steps:
       - *source
       - *identity
@@ -408,19 +408,37 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - *mbx
-      - *select-tool
       - uses: bufbuild/buf-setup-action@v1
         with:
           version: '1.76.0'
           github_token: ${{ github.token }}
-      - *desktop-build
+      # Keep MSVC's native PATH; Git Bash can select MSYS link.exe instead.
+      - name: Build Windows CLI and desktop with native Cargo
+        shell: pwsh
+        run: |
+          $link = (Get-Command link.exe -CommandType Application).Source
+          if ($link -notmatch 'MSVC') { throw 'MSVC linker not selected' }
+          foreach ($component in @('cli', 'desktop')) {
+            Write-Host "Compiling $component"
+            $log = "$env:RUNNER_TEMP/$component.log"
+            if ($component -eq 'cli') {
+              cargo build --locked --release -p yunn-client *> $log
+            } else {
+              cargo build --manifest-path app/Cargo.toml --locked --release --workspace --bins *> $log
+            }
+            if ($LASTEXITCODE) {
+              # Only expose allowlisted diagnostic codes, never private source or paths.
+              $codes = Select-String -Path $log -Pattern '\b(?:E[0-9]{4}|LNK[0-9]{4}|C[0-9]{4})\b' -AllMatches |
+                ForEach-Object { $_.Matches.Value } | Sort-Object -Unique | Select-Object -First 8
+              throw "Windows $component compilation failed. Codes: $codes"
+            }
+          }
       - run: |
           python -m pip install pefile==2024.8.26
       - name: Verify Windows application icons
         run: |
           Add-Type -AssemblyName System.Drawing
-          foreach ($path in @('target/${{ matrix.target }}/release/yunn-client.exe', 'target/${{ matrix.target }}/release/yunn-play.exe', 'target/${{ matrix.target }}/release/yunn-desktop.exe')) {
+          foreach ($path in @('target/${{ matrix.target }}/release/yunn-client.exe', 'app/target/${{ matrix.target }}/release/yunn-play.exe', 'app/target/${{ matrix.target }}/release/yunn-desktop.exe')) {
             $file = (Resolve-Path $path).Path
             python -c "import pefile,sys; assert pefile.PE(sys.argv[1], fast_load=True).FILE_HEADER.Machine == ${{ matrix.machine }}" $file
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -436,7 +454,7 @@ jobs:
           }
       - name: Package portable Windows ${{ matrix.arch }} client
         run: |
-          $files = @('target/${{ matrix.target }}/release/yunn-client.exe', 'target/${{ matrix.target }}/release/yunn-play.exe', 'target/${{ matrix.target }}/release/yunn-desktop.exe', 'docs/desktop.md', 'docs/core.md', 'docs/bridge.md')
+          $files = @('target/${{ matrix.target }}/release/yunn-client.exe', 'app/target/${{ matrix.target }}/release/yunn-play.exe', 'app/target/${{ matrix.target }}/release/yunn-desktop.exe', 'docs/desktop.md', 'docs/core.md', 'docs/bridge.md')
           $files += @('crates/audio/licenses/opus-pure.txt', 'crates/audio/licenses/symphonia-add-ons.txt', 'app/licenses/nsh-icon.txt', 'app/licenses/nsh-icon-lucide.txt', 'app/licenses/dsp.txt', 'app/licenses/quickjs.txt')
           Compress-Archive -LiteralPath $files -DestinationPath yunn-client-windows-${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@v4
