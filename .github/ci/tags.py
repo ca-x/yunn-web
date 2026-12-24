@@ -31,6 +31,15 @@ def main():
         runs = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
             'repos/ca-x/yunn-web/actions/workflows/build.yml/runs?event=workflow_dispatch&per_page=100']))
         seen = {r['display_title'] for page in runs for r in page['workflow_runs']}
+        # Actions history expires. Release tags and verified image annotations persist.
+        refs = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
+            'repos/ca-x/yunn-web/tags?per_page=100']))
+        for page in refs:
+            for ref in page:
+                name = ref['name']
+                if name.startswith('image-v'):
+                    name = 'server-v' + name[7:]
+                seen.add(f'publish {name}')
         for tag in sorted(tags, key=version):
             if version(tag) > FLOOR and f'publish {tag}' not in seen:
                 subprocess.run(['gh', 'workflow', 'run', 'build.yml', '--repo', 'ca-x/yunn-web',
