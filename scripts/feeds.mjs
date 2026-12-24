@@ -23,6 +23,12 @@ for (const [feed, targets] of Object.entries({desktop,android:{'android-aarch64'
     throw Error('Invalid signature: '+feed);
   const data = JSON.parse(bytes);
   if (data.id !== 'tech.yunn.'+feed || data.version !== release.tag_name.split('-v')[1]) throw Error('Wrong release');
+  // Older signed manifests have four desktop targets. Never invent missing assets.
+  if (feed === 'desktop') {
+    for (const [platform, suffix] of [['windows-aarch64','windows-arm64.zip'], ['linux-aarch64','linux-arm64.tar.gz']]) {
+      if (platform in data.platforms || release.assets.some(a => a.name === 'yunn-client-'+suffix)) targets[platform] = suffix;
+    }
+  }
   for (const [platform,suffix] of Object.entries(targets)) {
     const asset = release.assets.find(a=>a.name==='yunn-client-'+suffix);
     const p = data.platforms[platform];

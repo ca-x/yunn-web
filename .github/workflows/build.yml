@@ -270,7 +270,13 @@ jobs:
     needs: resolve
     if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
     environment: source-read
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04, machine: x86_64}
+          - {arch: arm64, runner: ubuntu-24.04-arm, machine: aarch64}
+    runs-on: ${{ matrix.runner }}
     steps:
       - *source
       - *identity
@@ -314,10 +320,11 @@ jobs:
           YUNN_TEST_TRUSTED=1 YUNN_TEST_LAN=1 cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
           YUNN_TEST_PASSWORD_MODE=1 cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
           YUNN_AUDIO_QUALITY=opus cargo test --locked -p yunn-core --test core desktop_streams_from_core -- --ignored
-      - name: Package Linux x64 desktop and CLI
+      - name: Package Linux ${{ matrix.arch }} desktop and CLI
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
+          test "$(uname -m)" = "${{ matrix.machine }}"
           cargo build --locked --release -p yunn-client
           cargo build --manifest-path app/Cargo.toml --locked --release --workspace --bins
           for binary in target/release/yunn-client app/target/release/yunn-{desktop,play}; do
@@ -325,22 +332,32 @@ jobs:
           done
           mkdir client
           cp target/release/yunn-client app/target/release/yunn-{desktop,play} docs/{desktop,core,bridge}.md crates/audio/licenses/{opus-pure,symphonia-add-ons}.txt app/licenses/{nsh-icon,nsh-icon-lucide,dsp,quickjs}.txt client/
-          tar -czf yunn-client-linux-amd64.tar.gz -C client .
+          tar -czf yunn-client-linux-${{ matrix.arch }}.tar.gz -C client .
       - uses: actions/upload-artifact@v4
         with:
-          name: yunn-client-linux-amd64
-          path: yunn-client-linux-amd64.tar.gz
+          name: yunn-client-linux-${{ matrix.arch }}
+          path: yunn-client-linux-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
   windows:
     needs: resolve
     if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
     environment: source-read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, target: x86_64-pc-windows-msvc, machine: '0x8664'}
+          - {arch: arm64, target: aarch64-pc-windows-msvc, machine: '0xaa64'}
     runs-on: windows-latest
+    env:
+      CARGO_BUILD_TARGET: ${{ matrix.target }}
     steps:
       - *source
       - *identity
       - uses: ilammy/msvc-dev-cmd@v1
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: bufbuild/buf-setup-action@v1
         with:
           version: '1.76.0'
@@ -354,25 +371,29 @@ jobs:
       - name: Verify Windows application icons
         run: |
           Add-Type -AssemblyName System.Drawing
-          foreach ($path in @('target/release/yunn-client.exe', 'app/target/release/yunn-play.exe', 'app/target/release/yunn-desktop.exe')) {
+          foreach ($path in @('target/${{ matrix.target }}/release/yunn-client.exe', 'app/target/${{ matrix.target }}/release/yunn-play.exe', 'app/target/${{ matrix.target }}/release/yunn-desktop.exe')) {
             $file = (Resolve-Path $path).Path
-            & $file --version | Out-Host
+            python -c "import pefile,sys; assert pefile.PE(sys.argv[1], fast_load=True).FILE_HEADER.Machine == ${{ matrix.machine }}" $file
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if ('${{ matrix.arch }}' -eq 'amd64') {
+              & $file --version | Out-Host
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            }
             $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($file)
             if (!$icon) { throw "No application icon in $file" }
             $icon.Dispose()
             python scripts/check-windows-icon.py $file
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
-      - name: Package portable Windows x64 client
+      - name: Package portable Windows ${{ matrix.arch }} client
         run: |
-          $files = @('target/release/yunn-client.exe', 'app/target/release/yunn-play.exe', 'app/target/release/yunn-desktop.exe', 'docs/desktop.md', 'docs/core.md', 'docs/bridge.md')
+          $files = @('target/${{ matrix.target }}/release/yunn-client.exe', 'app/target/${{ matrix.target }}/release/yunn-play.exe', 'app/target/${{ matrix.target }}/release/yunn-desktop.exe', 'docs/desktop.md', 'docs/core.md', 'docs/bridge.md')
           $files += @('crates/audio/licenses/opus-pure.txt', 'crates/audio/licenses/symphonia-add-ons.txt', 'app/licenses/nsh-icon.txt', 'app/licenses/nsh-icon-lucide.txt', 'app/licenses/dsp.txt', 'app/licenses/quickjs.txt')
-          Compress-Archive -LiteralPath $files -DestinationPath yunn-client-windows-amd64.zip
+          Compress-Archive -LiteralPath $files -DestinationPath yunn-client-windows-${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: yunn-client-windows-amd64
-          path: yunn-client-windows-amd64.zip
+          name: yunn-client-windows-${{ matrix.arch }}
+          path: yunn-client-windows-${{ matrix.arch }}.zip
           if-no-files-found: error
   macos:
     needs: resolve
@@ -698,7 +719,7 @@ jobs:
             extra="Bridge packages and BRIDGE-SHA256SUMS are uploaded separately. Core image: ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yunn-core:${TAG#core-v} (published independently)."
           fi
           gh release create "$TAG" --target main --title "$title" \
-            --notes "Desktop clients for Windows x64, Linux x64 (GTK 4.14+) and macOS Apple Silicon / Intel (ad hoc signed, not notarized). See SHA256SUMS. $extra Commit: $REVISION." \
+            --notes "Desktop clients for Windows x64 / ARM64, Linux x64 / ARM64 (GTK 4.14+) and macOS Apple Silicon / Intel (ad hoc signed, not notarized). See SHA256SUMS. $extra Commit: $REVISION." \
             SHA256SUMS yunn-client-*.zip yunn-client-*.tar.gz latest.json latest.json.sig
   attach-bridge:
     needs: [resolve, package, release]

@@ -35,11 +35,10 @@ def verify(directory, group):
     docs = ["bridge.md", "core.md", "desktop.md", "opus-pure.txt", "symphonia-add-ons.txt",
             "nsh-icon.txt", "nsh-icon-lucide.txt", "dsp.txt", "quickjs.txt"]
     tools = ["yunn-client", "yunn-desktop", "yunn-play"]
-    expected = {
-        "yunn-client-linux-amd64.tar.gz": docs + tools,
-        "yunn-client-windows-amd64.zip": docs + [name + ".exe" for name in tools],
-    }
+    expected = {}
     for arch in ("arm64", "amd64"):
+        expected[f"yunn-client-linux-{arch}.tar.gz"] = docs + tools
+        expected[f"yunn-client-windows-{arch}.zip"] = docs + [name + ".exe" for name in tools]
         expected[f"yunn-client-macos-{arch}.tar.gz"] = docs + [
             "yunn-client", "yunn-play", "Yunn.app/Contents/Info.plist",
             "Yunn.app/Contents/Resources/Yunn.icns", "Yunn.app/Contents/MacOS/yunn-desktop",

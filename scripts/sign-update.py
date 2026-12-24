@@ -15,6 +15,7 @@ if not re.fullmatch(r'\d+\.\d+\.\d+', version) or feed not in ('android', 'deskt
     raise SystemExit('invalid release')
 files = {'android-aarch64': 'android-arm64.apk'} if feed == 'android' else {
     'windows-x86_64': 'windows-amd64.zip', 'linux-x86_64': 'linux-amd64.tar.gz',
+    'windows-aarch64': 'windows-arm64.zip', 'linux-aarch64': 'linux-arm64.tar.gz',
     'macos-aarch64': 'macos-arm64.tar.gz', 'macos-x86_64': 'macos-amd64.tar.gz',
 }
 platforms = {}

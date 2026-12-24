@@ -5,6 +5,8 @@ const desktop = [
   "macos-arm64.tar.gz",
   "macos-amd64.tar.gz",
   "linux-amd64.tar.gz",
+  "linux-arm64.tar.gz",
+  "windows-arm64.zip",
 ];
 const endpoints = [
   "x86_64-pc-windows-msvc",
@@ -19,6 +21,7 @@ const systems = [
   "macOS Intel",
   "Linux x64",
   "Linux ARM64",
+  "Windows ARM64",
 ];
 const api = (...args) =>
   JSON.parse(
@@ -52,7 +55,7 @@ export const groups = ["client", "bridge"].map((kind, i) => {
   const release = releases.find(
     (r) =>
       (i ? /^(core|bridge)-/ : /^(desktop|core)-/).test(r.tag_name) &&
-      [...files, checksum].every((f) =>
+      [...(i ? files : files.slice(0, 4)), checksum].every((f) =>
         r.assets.some(
           (a) => a.name === f && a.state === "uploaded" && a.size > 0,
         ),
@@ -69,7 +72,7 @@ export const groups = ["client", "bridge"].map((kind, i) => {
       url: base + f,
       label: systems[j],
       ext: f.endsWith(".zip") ? "ZIP" : "TAR.GZ",
-    })),
+    })).filter((link) => release.assets.some((a) => a.state === "uploaded" && a.size > 0 && link.url === base + a.name)),
   };
 });
 
