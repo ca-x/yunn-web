@@ -1,0 +1,115 @@
+name: Build Yunn
+run-name: ${{ inputs.mode }} ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Private release tag
+        required: true
+        type: string
+      revision:
+        description: Expected commit (optional for manual checks)
+        type: string
+      mode:
+        type: choice
+        options: [check, build, publish]
+        default: check
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: yunn-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ca-x/yunn-web'
+    environment: source-read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      revision: ${{ steps.ref.outputs.revision }}
+      version: ${{ steps.ref.outputs.version }}
+      lane: ${{ steps.ref.outputs.lane }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: bash .github/ci/tags.sh
+        env:
+          SRC_DEPLOY_KEY: ${{ secrets.SRC_DEPLOY_KEY }}
+      - id: ref
+        run: python3 .github/ci/tags.py
+        env:
+          MODE: ${{ inputs.mode }}
+          TAG: ${{ inputs.tag }}
+          EXPECTED: ${{ inputs.revision }}
+  checkout-test:
+    if: inputs.mode == 'check'
+    needs: resolve
+    runs-on: ubuntu-latest
+    environment: source-read
+    steps:
+      -
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ca-x/yunn
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SRC_DEPLOY_KEY }}
+          persist-credentials: false
+          fetch-depth: 1
+      -
+        name: Verify source commit and workspace versions
+        shell: bash
+        env:
+          PIN: ${{ needs.resolve.outputs.revision }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$PIN"
+          python3 - <<'PY'
+          import pathlib, tomllib, os
+          for file in ('Cargo.toml','app/Cargo.toml'):
+              if tomllib.loads(pathlib.Path(file).read_text())['workspace']['package']['version'] != os.environ['VERSION']:
+                  raise SystemExit('Version mismatch')
+          PY
+  signing-test:
+    if: inputs.mode == 'check'
+    needs: resolve
+    environment: binary-sign
+    runs-on: ubuntu-latest
+    steps:
+      -
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify Android certificate and updater identities without signing
+        env:
+          STORE: ${{ secrets.YUNN_ANDROID_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.YUNN_ANDROID_STORE_PASSWORD }}
+          UPDATE_KEY: ${{ secrets.YUNN_UPDATE_KEY }}
+        run: |
+          set -euo pipefail
+          openssl pkey -pubout -outform DER <<<"$UPDATE_KEY" | tail -c32 | base64 | diff -w scripts/update.pub -
+          printf '%s' "$STORE" | base64 -d | openssl pkcs12 -nokeys -clcerts -passin env:STORE_PASS | openssl x509 -outform der | sha256sum | grep -q '^a1b3f64f4743cf20c6d9ba4c74a9628da0acc7c1de1676912baa31e71fcb9993 '
+  registry-test:
+    if: inputs.mode == 'check'
+    needs: resolve
+    environment: image-publish
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Check existing GHCR package access without publishing an image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          registry=https://ghcr.io
+          path=ca-x/yunn-core
+          token=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "$registry/token?service=ghcr.io&scope=repository:$path:pull,push" | jq -er .token)
+          echo "::add-mask::$token"
+          curl -fsS -D headers -o /dev/null -X POST -H "Authorization: Bearer $token" "$registry/v2/$path/blobs/uploads/"
+          url=$(awk 'tolower($1)=="location:"{print $2}' headers | tr -d '\r')
+          if [[ $url == /v2/* ]]; then url="$registry$url"; fi
+          [[ $url == "$registry/v2/$path/blobs/uploads/"* ]]
+          curl -fsS -o /dev/null -X DELETE -H "Authorization: Bearer $token" "$url"
