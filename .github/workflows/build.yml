@@ -113,11 +113,15 @@ jobs:
           path=ca-x/yunn-core
           token=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "$registry/token?service=ghcr.io&scope=repository:$path:pull,push" | jq -er .token)
           echo "::add-mask::$token"
-          curl -fsS -D headers -o /dev/null -X POST -H "Authorization: Bearer $token" "$registry/v2/$path/blobs/uploads/"
+          status=$(curl -sS -D headers -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $token" "$registry/v2/$path/blobs/uploads/")
+          echo "GHCR upload initiation: HTTP $status"
+          test "$status" = 202
           url=$(awk 'tolower($1)=="location:"{print $2}' headers | tr -d '\r')
           if [[ $url == /v2/* ]]; then url="$registry$url"; fi
-          [[ $url == "$registry/v2/$path/blobs/uploads/"* ]]
-          curl -fsS -o /dev/null -X DELETE -H "Authorization: Bearer $token" "$url"
+          # Never forward credentials to a separate upload host. Empty sessions expire.
+          if [[ $url == "$registry/v2/$path/blobs/uploads/"* ]]; then
+            curl -sS -o /dev/null -X DELETE -H "Authorization: Bearer $token" "$url" || true
+          fi
   verify:
     needs: resolve
     if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'server')
@@ -788,7 +792,7 @@ jobs:
             yunn-client-android-arm64.apk ANDROID-SHA256SUMS latest.json latest.json.sig
   refresh-site:
     needs: [release, attach-bridge, android-release, record-image]
-    if: always() && contains(needs.*.result, 'success')
+    if: always() && inputs.mode == 'publish' && contains(needs.*.result, 'success')
     runs-on: ubuntu-latest
     permissions:
       actions: write
