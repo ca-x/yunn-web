@@ -449,8 +449,8 @@ jobs:
     needs: resolve
     if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
     environment: source-read
-    # Switch pools on rerun if the ARM runner is unavailable or disconnects.
-    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
+    # Intel runners cross-compile both targets without waiting for the ARM pool.
+    runs-on: macos-26-intel
     timeout-minutes: 65
     strategy:
       fail-fast: false
@@ -501,11 +501,11 @@ jobs:
             target: aarch64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: macos-26
+          - os: macos-26-intel
             target: aarch64-apple-darwin
-          - os: macos-26
+          - os: macos-26-intel
             target: x86_64-apple-darwin
-    runs-on: ${{ matrix.os == 'macos-26' && github.run_attempt != '1' && 'macos-26-intel' || matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 65
     env:
       TARGET: ${{ matrix.target }}
