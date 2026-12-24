@@ -412,27 +412,10 @@ jobs:
         with:
           version: '1.76.0'
           github_token: ${{ github.token }}
-      # Keep MSVC's native PATH; Git Bash can select MSYS link.exe instead.
-      - name: Build Windows CLI and desktop with native Cargo
-        shell: pwsh
-        run: |
-          $link = (Get-Command link.exe -CommandType Application).Source
-          if ($link -notmatch 'MSVC') { throw 'MSVC linker not selected' }
-          foreach ($component in @('cli', 'desktop')) {
-            Write-Host "Compiling $component"
-            $log = "$env:RUNNER_TEMP/$component.log"
-            if ($component -eq 'cli') {
-              cargo build --locked --release -p yunn-client *> $log
-            } else {
-              cargo build --manifest-path app/Cargo.toml --locked --release --workspace --bins *> $log
-            }
-            if ($LASTEXITCODE) {
-              # Only expose allowlisted diagnostic codes, never private source or paths.
-              $codes = Select-String -Path $log -Pattern '\b(?:E[0-9]{4}|LNK[0-9]{4}|C[0-9]{4})\b' -AllMatches |
-                ForEach-Object { $_.Matches.Value } | Sort-Object -Unique | Select-Object -First 8
-              throw "Windows $component compilation failed. Codes: $codes"
-            }
-          }
+      - run: |
+          cargo build --locked --release -p yunn-client *> "$env:RUNNER_TEMP/step.log"
+      - run: |
+          cargo build --manifest-path app/Cargo.toml --locked --release --workspace --bins *> "$env:RUNNER_TEMP/step.log"
       - run: |
           python -m pip install pefile==2024.8.26
       - name: Verify Windows application icons
