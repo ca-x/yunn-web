@@ -62,10 +62,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
       - &identity
-        name: Verify source commit and workspace versions
+        name: Verify source commit and release workspace versions
         shell: bash
         env:
           PIN: ${{ needs.resolve.outputs.revision }}
+          LANE: ${{ needs.resolve.outputs.lane }}
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -eu
@@ -73,9 +74,17 @@ jobs:
           py=python3; if [[ $RUNNER_OS == Windows ]]; then py=python; fi
           $py - <<'PY'
           import pathlib, tomllib, os
-          for file in ('Cargo.toml','app/Cargo.toml'):
+          # Only the combined core release requires both workspaces to match.
+          manifests = {
+              'desktop': ('app/Cargo.toml',),
+              'android': ('app/Cargo.toml',),
+              'server': ('Cargo.toml',),
+              'bridge': ('Cargo.toml',),
+              'core': ('Cargo.toml', 'app/Cargo.toml'),
+          }
+          for file in manifests[os.environ['LANE']]:
               if tomllib.loads(pathlib.Path(file).read_text())['workspace']['package']['version'] != os.environ['VERSION']:
-                  raise SystemExit('Version mismatch')
+                  raise SystemExit(f'Version mismatch: {file}')
           PY
   signing-test:
     if: inputs.mode == 'check'
@@ -218,6 +227,7 @@ jobs:
         env:
           YUNN_MASTER_KEY: ${{ vars.YUNN_MASTER_KEY }}
           PIN: ${{ needs.resolve.outputs.revision }}
+          LANE: ${{ needs.resolve.outputs.lane }}
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
@@ -672,6 +682,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PIN: ${{ needs.resolve.outputs.revision }}
+          LANE: ${{ needs.resolve.outputs.lane }}
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           tag="image-v$VERSION"
