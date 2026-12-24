@@ -27,7 +27,7 @@ const api = (...args) =>
       maxBuffer: 32 * 1024 * 1024,
     }),
   );
-const releases = api(
+export const releases = api(
   "--paginate",
   "--slurp",
   "repos/ca-x/yunn-web/releases?per_page=100",
