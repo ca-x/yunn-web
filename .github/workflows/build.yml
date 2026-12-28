@@ -328,7 +328,6 @@ jobs:
           set -eo pipefail
           "$YUNN_CARGO" clippy --manifest-path app/Cargo.toml --locked --workspace --all-targets -- -D warnings
       - run: |
-          exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
           "$YUNN_CARGO" test --manifest-path app/Cargo.toml --locked --workspace
       - name: Drive NSH through the ALSA null sink
