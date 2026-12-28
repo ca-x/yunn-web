@@ -332,6 +332,7 @@ jobs:
           set -eo pipefail
           "$YUNN_CARGO" test --manifest-path app/Cargo.toml --locked --workspace
       - name: Drive NSH through the ALSA null sink
+        if: needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'server'
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
