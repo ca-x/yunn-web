@@ -6,6 +6,7 @@ import Viewer from "../Viewer.astro";
 import { android, mobile, groups, repo } from "../catalog.mjs";
 import { offers, date } from "../snapshot.json";
 import { version } from "../metadata.mjs";
+import { cnBImage } from '../cnb.mjs';
 export function getStaticPaths() {
   return [{ params: { lang: undefined } }, { params: { lang: "en" } }];
 }
@@ -42,10 +43,12 @@ const tiers = [
     ),
   ],
 ];
+const image = `ghcr.io/ca-x/yunn-core:${version}`;
+const mirror = cnBImage(version);
 const cmd = `mkdir yunn && cd yunn &&
 curl -fSLO https://ca-x.github.io/yunn-web/compose.yaml &&
 curl -fSLO https://ca-x.github.io/yunn-web/yunn.docker.toml &&
-printf '%s\\n' 'YUNN_IMAGE=ghcr.io/ca-x/yunn-core:${version}' 'YUNN_MUSIC_DIR=/volume1/music' > .env &&
+printf '%s\\n' 'YUNN_IMAGE=${image}' 'YUNN_MUSIC_DIR=/volume1/music' > .env &&
 sudo install -d -m 750 -o 10001 -g 10001 data &&
 docker compose pull && docker compose up -d &&
 docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
@@ -342,14 +345,19 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           )}
         </p>
         <div class="shell">
-          <button
-            type="button"
-            data-ok={t("已复制", "Copied")}
-            data-fail={t("请手动复制", "Copy manually")}
-          >
-            {t("复制命令", "Copy")}
-          </button>
-          <pre tabindex="0"><code>{cmd}</code></pre>
+          <div class="command-tools">
+            {mirror && (
+              <div class="registries" role="group" aria-label={t("镜像源", "Image registry")}>
+                <label><input type="radio" name="registry" value={image} checked /> GHCR</label>
+                <label><input type="radio" name="registry" value={mirror} /> {t("国内镜像 CNB", "CNB (China mirror)")}</label>
+              </div>
+            )}
+            <span role="status"></span>
+            <button type="button" command="--copy" commandfor="docker-command">
+              {t("复制命令", "Copy command")}
+            </button>
+          </div>
+          <pre><code id="docker-command">{cmd}</code></pre>
         </div>
         <p>
           {t("在主机打开", "On the host open")}{" "}
@@ -421,17 +429,35 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           : "实时价格 · 樱桃软件商店";
       }
       refresh().catch(() => console.info("Using dated CherryStore prices"));
-      const button = document.querySelector<HTMLButtonElement>(".shell button")!;
-      button.onclick = async () => {
+      const command = document.getElementById("docker-command")!;
+      const feedback = document.querySelector(".shell [role=status]")!;
+      const original = command.textContent!;
+      const registries = document.querySelectorAll<HTMLInputElement>('input[name="registry"]');
+      for (const radio of registries) {
+        const select = () => {
+          command.textContent = original.replace(registries[0].value, radio.value);
+          feedback.textContent = "";
+        };
+        radio.addEventListener("change", select);
+        if (radio.checked) select();
+      }
+      let timer: number;
+      async function copy() {
+        const text = command.textContent!;
         try {
-          await navigator.clipboard.writeText(
-            document.querySelector("code")!.textContent!,
-          );
-          button.textContent = button.dataset.ok!;
+          await navigator.clipboard.writeText(text);
+          if (text !== command.textContent) return;
+          feedback.textContent = english ? "Copied" : "已复制";
         } catch {
-          button.textContent = button.dataset.fail!;
+          if (text !== command.textContent) return;
+          window.getSelection()?.selectAllChildren(command);
+          feedback.textContent = english ? "Copy manually" : "请手动复制";
         }
-      };
+        clearTimeout(timer);
+        timer = window.setTimeout(() => feedback.textContent = "", 2200);
+      }
+      if ("CommandEvent" in window) command.addEventListener("command", copy);
+      else document.querySelector(".shell button")!.addEventListener("click", copy);
     </script>
   </body>
 </html>

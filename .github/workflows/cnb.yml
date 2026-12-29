@@ -1,0 +1,54 @@
+name: Mirror released image to CNB
+run-name: Mirror yunn-core ${{ inputs.version }} to CNB
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published stable image version without v (X.Y.Z)
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      CNB_TOKEN:
+        required: true
+permissions: {}
+concurrency:
+  group: cnb-yunn-core-${{ inputs.version }}
+  cancel-in-progress: false
+jobs:
+  mirror:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ca-x/yunn-web'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Require a published stable version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          part='(0|[1-9][0-9]*)'
+          [[ $VERSION =~ ^${part}\.${part}\.${part}$ && ${#VERSION} -le 96 ]]
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/image-v$VERSION" --silent
+      - name: Mirror the digest and verify anonymous pulls
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: bash .github/ci/cnb.sh publish "$VERSION"
+  refresh:
+    needs: mirror
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

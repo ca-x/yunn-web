@@ -872,3 +872,13 @@ jobs:
       - run: gh workflow run pages.yml --repo ca-x/yunn-web --ref main
         env:
           GH_TOKEN: ${{ github.token }}
+  cnb:
+    needs: [resolve, record-image]
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/cnb.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+    secrets:
+      CNB_TOKEN: ${{ secrets.CNB_TOKEN }}

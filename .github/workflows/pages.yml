@@ -41,6 +41,16 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Offer the domestic mirror only after anonymous verification
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          version=$(node --input-type=module -e "import { version } from './src/metadata.mjs'; console.log(version)")
+          if timeout 140 bash .github/ci/cnb.sh verify "$version"; then
+            echo "CNB_VERIFIED_VERSION=$version" >> "$GITHUB_ENV"
+          else
+            echo '::notice::CNB is not verified for this version; keep the GHCR instructions only.'
+          fi
       - run: npm run build
         env:
           GH_TOKEN: ${{ github.token }}

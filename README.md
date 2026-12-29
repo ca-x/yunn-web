@@ -38,3 +38,9 @@ Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-cl
 `Watch Yunn release tags` polls the private repository every 15 minutes (GitHub may delay schedules). Run it manually for immediate discovery. Only stable tags after 0.3.22 are eligible. `server-v` builds Core, `desktop-v` desktop and Android, `android-v` Android, `bridge-v` Bridge and `core-v` all targets. Never move a release tag. Retry failed jobs on the original run; do not overwrite published versions.
 
 `Build Yunn` on main: `check` tests access and key identities, `build` tests compilation without publishing, `publish` releases the pinned tag. Protect main and restrict the `source-read`, `binary-sign` and `image-publish` environments to main. The read-only deploy key is only for source access. Signing jobs use public scripts and isolated signing credentials. Grant this repository Actions Write access to the existing public GHCR package; no cross-repository PAT is required. Image revision tags `image-vX.Y.Z` point to website commits, with the source SHA in the annotation.
+
+## 国内镜像发布
+
+- 稳定版以 `ghcr.io/ca-x/yunn-core:X.Y.Z` 为准。发布完成后将同一摘要的完整镜像（linux/amd64 linux/arm64）同步至 `docker.cnb.cool/dot-me/ca-x/yunn-core:X.Y.Z`，不修改 `latest`。同版摘要冲突或权限错误直接停止。
+- 在 GitHub 组织允许本仓库读取 Actions secret `CNB_TOKEN`，仅授予指定 CNB 仓库镜像读写权限，并允许公开匿名拉取。同步不依赖私有源码凭据。上传后先匿名核对摘要、架构并实际拉取，再刷新 Pages；官网构建还会重新核对，不通过则隐藏国内地址。
+- 失败时无需重发二进制，在 main 上重新运行 `gh workflow run cnb.yml -R ca-x/yunn-web --ref main -f version=0.3.55`（替换为已发布的目标版本）。本地匿名检查：`bash .github/ci/cnb.sh verify 0.3.55`。仅在 Linux amd64 使用已固定校验值的 regctl。
