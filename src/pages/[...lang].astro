@@ -1,6 +1,8 @@
 ---
 import "@fontsource-variable/manrope";
 import "../style.css";
+import Features from "../Features.astro";
+import Viewer from "../Viewer.astro";
 import { android, mobile, groups, repo } from "../catalog.mjs";
 import { offers, date } from "../snapshot.json";
 import { version } from "../metadata.mjs";
@@ -28,15 +30,15 @@ const tiers = [
   [
     t("专业版", "Pro"),
     t(
-      "最多 10 个客户端。支持原生桌面播放、局域网发现和均衡器。",
-      "Up to 10 clients. Native desktop playback, LAN discovery and EQ.",
+      "最多 10 个配对。含桌面和 Android 原生播放、局域网发现、均衡器、声纹识别和音乐 DNA。",
+      "Up to 10 pairings. Native desktop and Android playback, LAN discovery, EQ, audio fingerprinting and Music DNA.",
     ),
   ],
   [
     t("旗舰版", "Ultimate"),
     t(
-      "不限客户端数量。包含专业版功能，支持房间卷积和重采样。",
-      "Unlimited clients. Everything in Pro, plus room convolution and resampling.",
+      "不限配对数量。含专业版全部功能，另有房间卷积和重采样。在线音源仅旗舰版可用。",
+      "Unlimited pairings. Everything in Pro, plus room convolution and resampling. Online sources are exclusive to Ultimate.",
     ),
   ],
 ];
@@ -52,6 +54,7 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
 <html lang={t("zh-CN", "en")}>
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{t('韵声 Yunn · 自托管音乐播放器','Yunn · Self-hosted music player')}</title>
     <link rel="icon" href={base + "mark.svg"} />
@@ -109,18 +112,22 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           />
         </div>
       </div>
+      <a class="compare-link" href="#features">
+        {t("功能与实机截图", "Features & screenshots")} ↓
+      </a>
       <a class="compare-link" href="#players">
         {t("网页版和原生客户端有什么区别？", "Compare web and native desktop")}{" "}
         ↓
       </a>
       <div class="gallery">
         {shots.map(([file, name]) => (
-          <a href={base + "pc-" + file + ".webp"}>
+          <a data-shot={"pc-" + file} href={base + "pc-" + file + ".webp"}>
             <img src={base + "pc-" + file + ".webp"} alt={name} />
-            {name} ↗
+            {name} <span aria-hidden="true">↗</span>
           </a>
         ))}
       </div>
+      <Features en={en} />
       <section id="guide">
         <small>00 / QUICK START</small>
         <h2>{t("我需要安装什么？", "What do I need?")}</h2>
@@ -186,8 +193,8 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
         <h2>{t("用网页版，还是原生客户端？", "Web or native desktop?")}</h2>
         <p>
           {t(
-            "两端连接同一个 Core，看到的是同一套曲库、收藏和歌单。七套播放主题、同步歌词、播放历史和定时关闭两端都有。本机播放队列各自独立。",
-            "Both connect to the same Core and share your library, favorites and playlists. Both offer seven player themes, synced lyrics, listening history and a sleep timer. Each device has its own local queue.",
+            "两端连接同一个 Core，看到的是同一套曲库、收藏和歌单。多种播放主题、同步歌词、播放历史和定时关闭两端都有。本机播放队列各自独立。",
+            "Both connect to the same Core and share your library, favorites and playlists. Both offer a choice of player themes, synced lyrics, listening history and a sleep timer. Each device has its own local queue.",
           )}
         </p>
         <div class="cols compare">
@@ -348,8 +355,8 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           {t("在主机打开", "On the host open")}{" "}
           <a href="http://127.0.0.1:7878">127.0.0.1:7878</a>。
           {t(
-            "默认仅本机访问。远程管理可用 SSH 隧道；原生客户端另需配置 TLS。升级前请备份 data。",
-            "Local only by default. Use an SSH tunnel for remote administration. Native clients require TLS configuration. Back up data before upgrading.",
+            "默认仅本机访问。远程管理可用 SSH 隧道；原生客户端另需配置 TLS。",
+            "Local only by default. Use an SSH tunnel for remote administration. Native clients require TLS configuration.",
           )}
         </p>
       </section>
@@ -379,12 +386,13 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
         </div>
         <p>
           {t(
-            "价格来自樱桃软件商店，以结算页为准。在 Core「关于 → 版本与升级」查看当前授权、购买或导入 .vk 授权文件。",
-            "Prices from CherryStore. Final price at checkout. In Core → About → Editions & upgrades, view your license, purchase or import a .vk file.",
+            "价格来自樱桃软件商店，以结算页为准。在 Core「关于」中查看当前授权、购买或导入 .vk 授权文件。",
+            "Prices from CherryStore. Final price at checkout. In Core → About, view your license, purchase or import a .vk file.",
           )}
         </p>
       </section>
     </main>
+    <Viewer en={en} />
     <footer>
       韵声 Yunn <a href={base + "LICENSE"}>AGPL-3.0</a>
       <a href={repo}>GitHub ↗</a>
@@ -413,7 +421,7 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           : "实时价格 · 樱桃软件商店";
       }
       refresh().catch(() => console.info("Using dated CherryStore prices"));
-      const button = document.querySelector("button")!;
+      const button = document.querySelector<HTMLButtonElement>(".shell button")!;
       button.onclick = async () => {
         try {
           await navigator.clipboard.writeText(

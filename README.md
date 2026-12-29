@@ -13,6 +13,26 @@ Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-cl
 `clients.json` 只输出完整移动端的最新版本号，如 `{"android":"0.3.18"}`。预留 `ios` 和 `ipados`：使用 `<平台>-vX.Y.Z`、`yunn-client-<平台>-arm64.ipa` 和大写平台名加 `-SHA256SUMS`；仅用于允许分发的安装包。
 构建时验证完整客户端 Release 的 Ed25519 签名与附件信息，原样分发 desktop/ 和 android/ 下的 latest.json、latest.json.sig。
 
+## 双语功能导览与实机图
+
+`src/Features.astro` 维护中文与英文的场景、入口、授权前提和替代文本。图片取自本地运行的韵声界面，示例曲库、搜索结果和歌词为测试数据，不代表第三方音源可播或包含任何订阅。`public/` 中保留原来的三张 `pc-*.webp`，新增以下独立截图：
+
+| WebP 文件 | 截图来源 |
+| --- | --- |
+| `library`、`online` | Web 曲库两页，使用合成封面、专辑和在线检索结果 |
+| `playing`、`lyrics`、`lyrics-versions-web` | Web 播放页的磁带机、同步歌词和歌词版本候选预览 |
+| `dsp`、`dna` | Web 声音效果面板、音乐 DNA 相似歌曲 |
+| `recognition-index` | Web 管理端声纹识别插件，索引进度为示例数据 |
+| `recognition`、`recognition-listening`、`recognition-result` | 桌面端搜索框旁的听歌识曲入口、采音中及匹配结果弹窗 |
+| `lyrics-desktop`、`lyrics-versions` | 桌面底栏点专辑封面，悬停完整歌词区，点右上角「歌词版本」查看候选；测试 Core 离线提供示例候选 |
+| `mini` | 同一首测试曲目在 Linux 桌面迷你播放器中播放 |
+
+桌面截图来自独立 Xvfb 中运行的 Linux 客户端。测试 Core 仅通过隔离回环地址连接，索引临时合成信号。点击「开始识别」后，虚拟麦克风按实时速度输入 8 秒带噪声和回声的同源信号，客户端提取特征，由 Core 实际匹配。未使用真实声卡、私人音乐或外部音源。识别结果与歌词候选的测试数据来源不同，后者不验证联网查词。
+
+替换图片时仅取应用内容，排查私人资料、凭据和其他窗口，转换为不带元数据的 WebP。保持文件名与 `data-shot` 对应，并同步更新两种语言的说明。未引入新的运行依赖。
+
+构建后在已安装 Playwright 和 Chromium 的 Python 环境运行 `python -B scripts/check-site.py`（仅本地测试，Playwright 为 Apache-2.0）。脚本自行在随机回环端口提供 `dist/`，不必另开预览服务。检查中英文、深浅色、减弱动效、320/390/680/760/768/1024/1360 px 下的横向溢出和 17 张图的解码、鼠标与键盘打开、2× 放大、原图链接、关闭和焦点返回。另测无 JS 直链、语言切换、锚点、Docker 命令复制和模拟商店不可用时的参考价。新增图片时同步维护脚本里的 `SHOTS`。
+
 ## Release automation
 
 `Watch Yunn release tags` polls the private repository every 15 minutes (GitHub may delay schedules). Run it manually for immediate discovery. Only stable tags after 0.3.22 are eligible. `server-v` builds Core, `desktop-v` desktop and Android, `android-v` Android, `bridge-v` Bridge and `core-v` all targets. Never move a release tag. Retry failed jobs on the original run; do not overwrite published versions.

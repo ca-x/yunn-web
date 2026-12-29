@@ -1,0 +1,223 @@
+---
+const { en } = Astro.props;
+const t = (zh: string, eng: string) => (en ? eng : zh);
+const pro = t("专业版及以上", "Pro & Ultimate");
+const desktop = t("桌面端", "Desktop");
+const image = (id: string) => `${import.meta.env.BASE_URL}${id}.webp`;
+const features = [
+  {
+    id: "library",
+    title: t("我的曲库", "My library"),
+    alt: t("网页版专辑墙，封面右上角标出已收藏的专辑", "Web album grid with hearts marking favorite albums"),
+    text: t(
+      "把音乐目录交给 Core 扫描，就能在「我的曲库」按封面翻专辑。点封面上的心形收藏，想重听时，点刷新旁的心形只看收藏。",
+      "Point Core at your music folder and scan it. Browse covers in My library, tap a heart to save an album, then use the heart next to Refresh to see just your favorites.",
+    ),
+  },
+  {
+    id: "playing",
+    title: t("播放页与主题", "Now playing"),
+    alt: t("网页版正在播放页的磁带机和播放控件", "Cassette deck and playback controls in the web player"),
+    text: t(
+      "想把电脑变成一台磁带机？在网页版「正在播放」右上角打开主题菜单，在磁带机和黑胶唱机之间切换。睡前听歌，点底栏的计时器设定停止时间。",
+      "Open the theme menu at the top right of Now playing on the web. Switch from a turntable to a cassette deck, or set the sleep timer in the bottom bar for bedtime listening.",
+    ),
+  },
+  {
+    id: "dsp",
+    title: t("声音效果 · DSP", "Sound effects · DSP"),
+    plan: pro,
+    alt: t("网页版声音效果面板，十段均衡器与耳机交馈设置", "Web sound effects panel with ten EQ bands and headphone crossfeed"),
+    text: t(
+      "戴上耳机，点网页播放栏音量旁的「声音效果」。从「温暖」预设开始微调十段均衡器，按授权试试耳机交馈。点「恢复原声」就能对比，设置只留在当前浏览器。",
+      "Listening on headphones? Open Sound effects next to the web volume control. Start with Warm, fine-tune the ten EQ bands and try crossfeed if available. Reset to compare with the original. Settings stay in this browser.",
+    ),
+  },
+  {
+    id: "lyrics",
+    title: t("同步歌词", "Synced lyrics"),
+    alt: t("网页版完整歌词页，高亮显示当前唱到的一句", "Full lyrics on the web with the current line highlighted"),
+    more: [{
+      id: "lyrics-desktop",
+      label: t("桌面端完整歌词", "Full lyrics on desktop"),
+      alt: t("桌面端完整歌词区，右上角显示「歌词版本」入口", "Desktop lyrics with the Lyric versions button at the top right"),
+    }],
+    text: t(
+      "想再听一遍副歌？在网页播放页点「歌词」。有时间轴时，歌词跟着歌声滚动，点一句就能跳到那里。也可以用方向键选句，按回车播放。纯文本歌词只能阅读。",
+      "To replay a chorus, open Lyrics in the web player. With timed lyrics, the current line follows the music. Click a line to jump to it, or select it with the arrow keys and press Enter. Plain text is read-only.",
+    ),
+  },
+  {
+    id: "lyrics-versions",
+    platform: t("桌面端与网页版", "Desktop & Web"),
+    title: t("歌词候选与版本", "Lyric versions"),
+    alt: t("桌面端歌词版本弹窗，可自动选择，或选同步歌词、现场版和纯文本候选", "Desktop lyric picker with Auto-select, synced lyrics, a live version and plain text"),
+    more: [{
+      id: "lyrics-versions-web",
+      label: t("网页版候选预览", "Preview on the web"),
+      alt: t("网页版歌词版本窗口，同步与纯文本候选及预览", "Web lyric picker with synced and plain text candidates and a preview"),
+    }],
+    text: t(
+      "现场版歌词对不上？管理员允许联网查词后，点桌面端底栏的专辑封面，在完整歌词区悬停或用键盘聚焦，点右上角「歌词版本」。换个候选或恢复「自动选择」，只影响本次播放。网页版也能预览候选。",
+      "Lyrics out of sync with a live recording? Once an admin allows online lookup, click the album cover in the desktop app’s bottom bar. Hover over or focus the full lyrics, then open Lyric versions at the top right. Pick a match or switch back to Auto-select. Your choice lasts for this play only. You can also preview versions on the web.",
+    ),
+  },
+  {
+    id: "mini",
+    platform: desktop,
+    title: t("迷你播放器与桌面歌词", "Mini player & desktop lyrics"),
+    plan: pro,
+    alt: t("Linux 桌面迷你播放器，显示曲名、进度和播放控制", "Linux mini player showing the track, progress and playback controls"),
+    text: t(
+      "工作时点桌面端右上角的迷你模式，收起主窗也能暂停、切歌。点字幕图标，在透明背景上看当前句和下一句。锁定歌词后，点击会穿透到下方窗口；从主窗或托盘解锁。",
+      "Switch to mini mode at the top right of the desktop app to pause or skip while you work. The captions icon shows two lines of lyrics on a transparent overlay. Lock it to click through to your work. Unlock from the main window or tray.",
+    ),
+  },
+  {
+    id: "recognition",
+    platform: desktop,
+    title: t("听歌识曲 · 声纹识别", "Identify a song"),
+    plan: pro,
+    alt: t("桌面端搜索框旁的听歌识曲弹窗，说明采音时长和发送内容，并显示「开始识别」按钮", "Identify a song beside desktop search, with a privacy notice and the Start listening button"),
+    more: [
+      {
+        id: "recognition-listening",
+        label: t("采音中", "Listening"),
+        alt: t("桌面端正在采音，弹窗中可随时取消", "Desktop microphone capture with a Cancel button"),
+      },
+      {
+        id: "recognition-result",
+        label: t("识别结果", "Match result"),
+        alt: t("桌面端识别结果显示《风从半岛来》、艺人、专辑和播放按钮", "Desktop match with the title, artist, album and Play button"),
+      },
+      {
+        id: "recognition-index",
+        label: t("索引设置", "Index settings"),
+        alt: t("Core 管理中的声纹识别开关与曲库索引进度", "Audio fingerprinting settings and indexing progress in Core administration"),
+      },
+    ],
+    text: t(
+      "听到熟悉的歌却想不起歌名？管理员先启用「声纹识别」和「自动生成曲库声纹」。点桌面端搜索框旁的「听歌识曲」，再点「开始识别」，麦克风才会采音 8 秒。本机只把提取的特征发给当前 Core，不上传录音。仅匹配本地曲库已建索引的同一录音，不支持哼唱。找到后点「播放」才切换队列。",
+      "Can’t name a familiar song? Ask an admin to enable audio fingerprinting and automatic indexing. On desktop, open Identify a song beside search. The microphone listens for 8 seconds only after you click Start listening. Your device sends Core only the features it extracts locally, not the audio. Core looks for the same recording in your indexed local library. Humming won’t work. Your queue stays unchanged until you click Play.",
+    ),
+  },
+  {
+    id: "dna",
+    title: t("音乐 DNA", "Music DNA"),
+    plan: pro,
+    alt: t("网页版音乐 DNA 以当前曲目 Amber 为起点列出相似歌曲", "Music DNA on the web listing similar songs based on Amber"),
+    text: t(
+      "管理员单独启用「音乐 DNA」后，Core 在本地分析曲库。在网页「探索曲库 → 音乐 DNA」看每日推荐，或用「拾遗」翻出近 30 天没听过的歌。播放一首已分析的歌，再选「相似歌曲」或「漫游」。",
+      "Enable Music DNA separately for local analysis by Core. Open Explore library → Music DNA on the web for your Daily mix. Rediscover skips songs heard in the last 30 days. Play an analyzed track to try Similar songs or Roam.",
+    ),
+  },
+  {
+    id: "online",
+    title: t("在线曲库与音源", "Online library"),
+    plan: t("仅旗舰版", "Ultimate only"),
+    alt: t("网页版在线曲库，展示音源选择、艺人搜索和加入队列按钮", "Web source selector, artist search results and queue buttons in Online library"),
+    text: t(
+      "管理员在 Core 安装、配置并启用在线音源后，刷新曲库，切到「在线曲库」。选好来源，输入歌名或艺人并搜索，点「＋」把歌曲排在本地曲目之后。能否播放取决于音源响应和访问权限。",
+      "Once an admin installs, configures and enables an online source in Core, refresh the library. In Online library, pick a source and search by song or artist. Use + to queue a result alongside local tracks. Playback depends on the source and your access rights.",
+    ),
+  },
+];
+---
+<section id="features">
+  <small>YUNN / PLAYER TOUR</small>
+  <h2>{t("从专辑墙到桌面歌词", "From album covers to desktop lyrics")}</h2>
+  <p>{t("点击实机截图放大查看。图中使用示例曲库和搜索结果。", "Select a screenshot to enlarge it. The players show a sample library and search results.")}</p>
+  <div class="feature-grid">
+    {features.map(({ id, title, alt, platform, plan, text, more }) => (
+      <div id={id}>
+        <a class="preview" data-shot={id} href={image(id)} aria-label={t("放大查看：", "Enlarge: ") + title}>
+          <img loading="lazy" decoding="async" src={image(id)} alt={alt} />
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>
+          </svg>
+        </a>
+        <h3>{title}</h3>
+        <small>{platform ?? "Web"}{plan && ` · ${plan}`}</small>
+        <p>{text}</p>
+        {more && <div class="related">
+          {more.map((shot) => (
+            <a data-shot={shot.id} data-alt={shot.alt} href={image(shot.id)}>
+              {shot.label} <span aria-hidden="true">↗</span>
+            </a>
+          ))}
+        </div>}
+      </div>
+    ))}
+  </div>
+  <p>{t(
+    "插件入口：管理员打开「Core 管理 → 插件管理 → 已安装」，分别进入插件设置。声纹识别与音乐 DNA 需各自启用。Linux 的托盘与透明效果取决于桌面环境。",
+    "Admins can open Core administration → Plugins → Installed to configure each plugin. Audio fingerprinting and Music DNA have separate switches. Tray support and transparency on Linux depend on your desktop environment.",
+  )}</p>
+</section>
+
+<style>
+  h2 { margin-bottom: 12px; text-wrap: balance; }
+  .feature-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 42px 24px;
+    margin: 36px 0;
+  }
+  .related {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+    margin-top: 4px;
+    font-size: 14px;
+  }
+  .related a { padding-block: 11px; }
+  .preview {
+    display: block;
+    position: relative;
+    aspect-ratio: 1.6;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #191b1d;
+  }
+  img {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  #mini img { padding: 6%; }
+  svg {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+    border-radius: 50%;
+    color: white;
+    background: #181918cf;
+  }
+  a:is(:hover, :focus-visible) svg { background: #ac370d; }
+  h3 {
+    margin: 20px 0 10px;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  h3 + small { letter-spacing: 0.05em; }
+  .feature-grid p { margin: 8px 0 0; }
+  .feature-grid + p {
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    max-width: none;
+    font-size: 14px;
+    margin-bottom: 0;
+  }
+  @media (max-width: 1000px) {
+    .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 680px) {
+    .feature-grid { grid-template-columns: 1fr; gap: 32px; }
+    h3 { margin-top: 16px; }
+  }
+</style>

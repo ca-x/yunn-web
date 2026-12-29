@@ -382,3 +382,25 @@ footer {
   font-size: 13px;
   color: var(--muted);
 }
+.compare-link + .compare-link {
+  margin-inline-start: 24px;
+}
+[data-shot] {
+  cursor: zoom-in;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+@media (max-width: 620px) {
+  .compare-link {
+    display: block;
+    width: fit-content;
+    min-height: 44px;
+    margin: 0;
+  }
+  .compare-link + .compare-link {
+    margin-inline-start: 0;
+    margin-bottom: 10px;
+  }
+}

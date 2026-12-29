@@ -1,0 +1,102 @@
+---
+const { en } = Astro.props;
+---
+<dialog id="viewer" closedby="any" aria-label={en ? "Screenshot viewer" : "查看截图"}>
+  <form method="dialog">
+    <a target="_blank" rel="noopener">{en ? "Original" : "查看原图"} ↗</a>
+    <button type="button" aria-pressed="false">{en ? "Zoom" : "放大"} 2×</button>
+    <button autofocus>{en ? "Close" : "关闭"} ×</button>
+  </form>
+  <div tabindex="0" role="region" aria-label={en ? "Screenshot" : "截图"}>
+    <img src={import.meta.env.BASE_URL + "mini.webp"} alt="" loading="lazy" />
+  </div>
+</dialog>
+
+<script>
+  const viewer = document.querySelector<HTMLDialogElement>("#viewer")!;
+  const frame = viewer.querySelector("div")!;
+  const photo = viewer.querySelector("img")!;
+  const zoom = viewer.querySelector<HTMLButtonElement>("[aria-pressed]")!;
+  zoom.onclick = () => {
+    const large = zoom.getAttribute("aria-pressed") !== "true";
+    zoom.setAttribute("aria-pressed", String(large));
+    frame.classList.toggle("large", large);
+    // Keep top-bar popovers in view when magnifying a desktop screenshot.
+    const shot = photo.dataset.source!;
+    const lyrics = shot === "lyrics-versions" || shot === "lyrics-desktop";
+    const top = lyrics || (shot.startsWith("recognition") && shot !== "recognition-index");
+    frame.scrollTo((frame.scrollWidth - frame.clientWidth) * (lyrics ? 1 : 0.5),
+      top ? 0 : (frame.scrollHeight - frame.clientHeight) / 2);
+  };
+  if (typeof viewer.showModal === "function") {
+    document.querySelectorAll<HTMLAnchorElement>("a[data-shot]").forEach((link) => {
+      link.setAttribute("aria-haspopup", "dialog");
+      link.onclick = (event) => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        viewer.querySelector("a")!.href = link.href;
+        photo.src = link.href;
+        photo.alt = link.dataset.alt ?? link.querySelector("img")!.alt;
+        photo.dataset.source = link.dataset.shot;
+        zoom.setAttribute("aria-pressed", "false");
+        frame.classList.remove("large");
+        viewer.showModal();
+      };
+    });
+  }
+</script>
+
+<style>
+  dialog {
+    width: fit-content;
+    max-width: 96vw;
+    max-height: 96dvh;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    background: #101210db;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  a { padding: 10px 2px; margin-right: auto; }
+  button {
+    margin: 0;
+    min-height: 44px;
+    padding: 8px 12px;
+    font: inherit;
+    font-weight: 700;
+  }
+  [aria-pressed="false"] { background: transparent; color: var(--ink); }
+  [aria-pressed="true"] { background: #ff6938; color: #191814; }
+  div {
+    width: min(94vw, 1480px);
+    height: min(75vw, 96dvh - 70px);
+    overflow: auto;
+    background: #101210;
+    overscroll-behavior: contain;
+    outline-offset: -4px;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .large img { width: 200%; height: 200%; }
+  div:has(img[src$="mini.webp"]) {
+    width: min(94vw, 712px);
+    height: min(38vw, 288px, 96dvh - 70px);
+  }
+</style>
