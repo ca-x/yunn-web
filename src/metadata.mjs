@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { coreVersion } from "./core-version.mjs";
 
 const read = (url, ...options) =>
   JSON.parse(
@@ -20,15 +21,4 @@ const registry = (endpoint) =>
     "-H",
     "Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json",
   );
-export const version = registry("tags/list")
-  .tags.filter((v) => /^\d+\.\d+\.\d+$/.test(v))
-  .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
-  .find((v) => {
-    const list = registry("manifests/" + v).manifests;
-    return ["amd64", "arm64"].every((arch) =>
-      list?.some(
-        ({ platform: p }) => p?.os === "linux" && p.architecture === arch,
-      ),
-    );
-  });
-if (!version) throw Error("No public multi-platform Core image");
+export const version = coreVersion(registry);

@@ -8,6 +8,8 @@ GitHub 自动生成的 Source code 是官网源码。韵声程序版本以发布
 
 Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-client-android-arm64.apk` 和 `ANDROID-SHA256SUMS` 同时上传完成才会在首页首屏和下载区显示 APK 直链；不会改变桌面端、Bridge 和 Docker 的版本。开发者：虫子樱桃（czytcn@gmail.com）。
 
+官网构建按 GHCR 原始标签分页，排除单架构标签和预发布版，再按版本号从高到低验证 Linux amd64、arm64 清单。`node --test scripts/core-version.test.mjs` 可离线检查跨页、回退与异常游标。
+
 `clients.json` 只输出完整移动端的最新版本号，如 `{"android":"0.3.18"}`。预留 `ios` 和 `ipados`：使用 `<平台>-vX.Y.Z`、`yunn-client-<平台>-arm64.ipa` 和大写平台名加 `-SHA256SUMS`；仅用于允许分发的安装包。
 构建时验证完整客户端 Release 的 Ed25519 签名与附件信息，原样分发 desktop/ 和 android/ 下的 latest.json、latest.json.sig。
 
