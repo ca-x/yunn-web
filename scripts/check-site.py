@@ -67,6 +67,12 @@ def check_page(browser, origin, lang, theme):
     page.goto(origin + BASE + ("en/" if en else ""))
     assert page.locator("html").get_attribute("lang") == lang
     assert page.locator("#quote").inner_text().startswith("Indicative prices" if en else "参考价")
+    gain = page.locator('#replaygain')
+    assert gain.locator('h3').inner_text() == ('ReplayGain' if en else '回放增益')
+    assert gain.locator('dt').all_inner_texts() == (['Off', 'Track', 'Album', 'Auto'] if en else ['关闭', '单曲', '专辑', '自动'])
+    assert gain.locator('dd').count() == 4 and 'EBU R128' in gain.inner_text()
+    page.locator('#dsp a[href="#replaygain"]').press('Enter')
+    page.wait_for_url('**/#replaygain')
     assert page.evaluate('''() => Array.from(document.querySelectorAll('a[href^="#"]')).every(
         a => document.getElementById(a.hash.slice(1)))''')
     shots = page.locator("a[data-shot]").evaluate_all("links => links.map(a => a.dataset.shot)")

@@ -139,6 +139,9 @@ const features = [
         <h3>{title}</h3>
         <small>{platform ?? "Web"}{plan && ` · ${plan}`}</small>
         <p>{text}</p>
+        {id === "dsp" && <div class="related">
+          <a href="#replaygain">{t("回放增益怎么选？", "Which ReplayGain mode should I use?")}</a>
+        </div>}
         {more && <div class="related">
           {more.map((shot) => (
             <a data-shot={shot.id} data-alt={shot.alt} href={image(shot.id)}>
@@ -153,6 +156,33 @@ const features = [
     "插件入口：管理员打开「Core 管理 → 插件管理 → 已安装」，分别进入插件设置。声纹识别与音乐 DNA 需各自启用。Linux 的托盘与透明效果取决于桌面环境。",
     "Admins can open Core administration → Plugins → Installed to configure each plugin. Audio fingerprinting and Music DNA have separate switches. Tray support and transparency on Linux depend on your desktop environment.",
   )}</p>
+  <div id="replaygain">
+    <div>
+      <h3>{t("回放增益", "ReplayGain")}</h3>
+      <p>{t(
+        "切歌时忽响忽轻？把本地曲库的回放增益设为「自动」，听歌单时少调几次音量，听整张专辑时保留曲目间的强弱对比。",
+        "Tired of reaching for the volume control? Set ReplayGain to Auto for your local library. It evens out playlists while preserving the contrast between tracks on an album.",
+      )}</p>
+      <p>{t(
+        "网页版打开播放栏的「声音效果」，桌面端和 Android 打开「设置 → 播放」。各设备单独设置，默认关闭。",
+        "Open Sound effects in the web player bar, or Settings → Play on desktop and Android. Each device starts with ReplayGain off.",
+      )}</p>
+    </div>
+    <dl>
+      <dt>{t("关闭", "Off")}</dt>
+      <dd>{t("按文件原有音量播放。", "Play each file at its original level.")}</dd>
+      <dt>{t("单曲", "Track")}</dt>
+      <dd>{t("逐首调整到相近的响度。专辑里原本较轻的曲子也会变响。", "Match loudness one track at a time. Quiet tracks on an album can sound louder.")}</dd>
+      <dt>{t("专辑", "Album")}</dt>
+      <dd>{t("整张专辑用同一个增益。不同专辑听起来音量接近，专辑内的强弱关系不变。", "Apply one gain to the whole album. Albums sound closer in volume, but quiet passages and tracks stay quiet relative to the rest.")}</dd>
+      <dt>{t("自动", "Auto")}</dt>
+      <dd>{t("按曲序听同一张专辑时用「专辑」，随机播放、混合歌单或无法判断曲序时用「单曲」。", "Use Album when playing one album in order. Use Track for shuffle, mixed playlists or an unknown track order.")}</dd>
+    </dl>
+    <p>{t(
+      "从 0.3.54 起，Core 优先读取文件中的 ReplayGain 标签，缺少时用 EBU R128 在本地测量。测量时可以继续听歌，不改写文件，也不需要均衡器授权。",
+      "Starting in 0.3.54, Core reads ReplayGain tags first. If needed, it measures loudness locally with EBU R128 while you listen. Your files stay untouched. No EQ license is required.",
+    )}</p>
+  </div>
 </section>
 
 <style>
@@ -213,11 +243,32 @@ const features = [
     font-size: 14px;
     margin-bottom: 0;
   }
+  #replaygain {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 20px 6%;
+    margin-top: 32px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 16px;
+  }
+  #replaygain :is(h3, p, dl, dd) { margin: 0; }
+  #replaygain div p { margin-top: 12px; }
+  #replaygain > p { grid-column: 1 / -1; max-width: none; font-size: 14px; }
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 12px 20px;
+    align-content: start;
+  }
+  dt { font-weight: 800; color: var(--accent); }
   @media (max-width: 1000px) {
     .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 680px) {
     .feature-grid { grid-template-columns: 1fr; gap: 32px; }
+    #replaygain { grid-template-columns: 1fr; }
+    dl { column-gap: 14px; }
     h3 { margin-top: 16px; }
   }
 </style>
