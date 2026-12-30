@@ -1,0 +1,126 @@
+{
+  "title": {
+    "zh": "韵声：睡前想听的歌怎么排？",
+    "en": "Yunn: A playlist for bedtime"
+  },
+  "duration": 169.667,
+  "chapters": [
+    {
+      "start": 0,
+      "name": {
+        "zh": "从曲库找专辑",
+        "en": "Find an album"
+      },
+      "lines": [
+        {"start": 2.5, "zh": "睡前想听落日慢车社，先在曲库里搜。", "en": "Search for Sunset Slow Train before bed."},
+        {"start": 6.5, "zh": "从搜索结果进入艺人页。", "en": "Open the artist page from the search results."},
+        {"start": 9.917, "zh": "记得封面上有电车，切到「封面流」找找。", "en": "I remember a tram. Switch to cover flow to find it."},
+        {"start": 14.0, "zh": "右边这张，电车就停在海边。", "en": "There it is on the right, a tram by the sea."},
+        {"start": 17.292, "zh": "打开《暮色环线》，看看曲目。", "en": "Open Dusk Loop to see the track list."},
+        {"start": 20.708, "zh": "专辑里有六首歌。点心形收藏整张。", "en": "There are six tracks. Tap the heart to save the whole album."},
+        {"start": 24.625, "zh": "今晚从第二首《靠窗看海》开始。", "en": "Start with track two, Sea by the Window."}
+      ]
+    },
+    {
+      "start": 28.333,
+      "name": {
+        "zh": "收进睡前歌单",
+        "en": "Save a bedtime track"
+      },
+      "lines": [
+        {"start": 28.333, "zh": "把这首也留在睡前歌单里。", "en": "Keep this track in the bedtime playlist, too."},
+        {"start": 31.625, "zh": "选好「睡前的海岸线」，保存。", "en": "Choose the shared playlist Coastline at Bedtime and save."},
+        {"start": 35.125, "zh": "点侧栏的「收藏」，看看歌单。", "en": "Open Favorites in the sidebar to find the playlist."},
+        {"start": 38.208, "zh": "打开这份家庭共享歌单。", "en": "Open Coastline at Bedtime in the shared playlists."},
+        {"start": 41.417, "zh": "《靠窗看海》已在末尾。再找首相似的歌。", "en": "It’s at the end. Now find something similar for later."}
+      ]
+    },
+    {
+      "start": 45.333,
+      "name": {
+        "zh": "插件与音乐 DNA",
+        "en": "Plugins and DNA"
+      },
+      "lines": [
+        {"start": 45.333, "zh": "管理员从「Core 管理」打开「插件管理」。", "en": "As an admin, open Plugins in Core Management on the web."},
+        {"start": 49.125, "zh": "先看已安装的插件，再点「插件市场」。", "en": "Manage installed plugins here, or open the marketplace."},
+        {"start": 52.708, "zh": "市场有附加歌词源，韵声音效限旗舰版桌面端。", "en": "Add lyric sources. Yunn Effects needs Ultimate on desktop."},
+        {"start": 56.792, "zh": "内置的「音乐 DNA」能从曲库里找相似歌曲。", "en": "Built-in Music DNA finds similar tracks in your library."},
+        {"start": 60.5, "zh": "需专业版或旗舰版，并开通音乐 DNA 授权。", "en": "Music DNA needs its own entitlement on Pro or Ultimate."}
+      ]
+    },
+    {
+      "start": 64.792,
+      "name": {
+        "zh": "从推荐里挑下一首",
+        "en": "Pick the next track"
+      },
+      "lines": [
+        {"start": 64.792, "zh": "用正在播的《靠窗看海》找「相似歌曲」。", "en": "Find local songs similar to Sea by the Window."},
+        {"start": 68.583, "zh": "挑中《潮水来信》，点右边的省略号。", "en": "Open the menu beside A Letter from the Tide."},
+        {"start": 72.167, "zh": "选「下一首播放」，临时插到前面。", "en": "Choose Play Next to put it ahead of the album tracks."},
+        {"start": 75.583, "zh": "歌名旁有了 [1]。打开队列确认顺序。", "en": "The title now has a [1]. Open the queue to check the order."},
+        {"start": 79.167, "zh": "插播完这首，还会接着放原来的专辑。", "en": "After this request, the original album will resume."}
+      ]
+    },
+    {
+      "start": 83.083,
+      "name": {
+        "zh": "睡眠定时与主题",
+        "en": "Sleep and themes"
+      },
+      "lines": [
+        {"start": 83.083, "zh": "点左下角的歌名，打开「正在播放」。", "en": "Click the title at bottom left to open Now Playing."},
+        {"start": 86.167, "zh": "点右下角的月亮，设个睡眠定时。", "en": "Tap the moon to set a sleep timer."},
+        {"start": 90.083, "zh": "十五分钟后只暂停这台设备。", "en": "Pause just this player in 15 minutes."},
+        {"start": 93.667, "zh": "点右上角的「彩色黑胶」换个播放主题。", "en": "Click the current theme at the top right to change it."},
+        {"start": 97.167, "zh": "选「唱片封套」，把封面和黑胶放在一起。", "en": "Choose Album Sleeve to show the artwork beside the vinyl."},
+        {"start": 101.083, "zh": "切到下一首，看看刚才排的歌。", "en": "Skip ahead to the track we queued."},
+        {"start": 105.292, "zh": "《潮水来信》接上了，电车也换成了灯塔。", "en": "A Letter from the Tide plays. The cover now shows a lighthouse."}
+      ]
+    },
+    {
+      "start": 110.292,
+      "name": {
+        "zh": "卧室音箱与 Bridge",
+        "en": "Room playback"
+      },
+      "lines": [
+        {"start": 110.292, "zh": "睡前想用卧室音箱，先打开「设置」。", "en": "Open Settings to use the bedroom speaker tonight."},
+        {"start": 113.5, "zh": "专业版或旗舰版还需开通「房间队列」授权。", "en": "Room Queue needs its own entitlement on Pro or Ultimate."},
+        {"start": 117.208, "zh": "在「房间」里切到已配对的卧室 Bridge。", "en": "Select the paired bedroom Bridge under Room."},
+        {"start": 120.625, "zh": "确认输出已连接，点「追加本机队列」。", "en": "Check the output is connected, then append the local queue."},
+        {"start": 123.917, "zh": "先调低功放音量，等准备就绪再点「在房间播放」。", "en": "Turn the amp down. When ready, click Play in Room."},
+        {"start": 127.708, "zh": "卧室开始播放，睡眠定时只对本机生效。", "en": "Bedroom playback is independent of the local sleep timer."}
+      ]
+    },
+    {
+      "start": 131.125,
+      "name": {
+        "zh": "音效与在线曲库",
+        "en": "EQ and sources"
+      },
+      "lines": [
+        {"start": 131.125, "zh": "专业版及以上可在网页音效面板调十段均衡器。", "en": "With Pro or Ultimate, tune the ten-band EQ on the web."},
+        {"start": 134.833, "zh": "旗舰版接入在线音源后，点加号将歌曲排入队列。", "en": "On Ultimate, connect a source and use + to queue songs."}
+      ]
+    },
+    {
+      "start": 138.833,
+      "name": {
+        "zh": "桌面端听歌识曲",
+        "en": "Identify a song"
+      },
+      "lines": [
+        {"start": 138.833, "zh": "回到电脑前，在桌面端按封面翻看唱片。", "en": "On desktop, browse records by their artwork."},
+        {"start": 142.542, "zh": "听到熟悉的歌？专业版及以上可建声纹索引。", "en": "Forgot a title? Index the library on Pro or Ultimate."},
+        {"start": 146.833, "zh": "在桌面端搜索框旁打开「听歌识曲」。", "en": "Open Identify a song next to the search box."},
+        {"start": 150.542, "zh": "点「开始识别」后采音 8 秒。只向 Core 发送特征。", "en": "Listen for 8 seconds. Only fingerprints go to Core."},
+        {"start": 154.833, "zh": "匹配到曲库里的同一录音，再点「播放」。", "en": "After a match in your indexed library, choose Play."},
+        {"start": 158.542, "zh": "打开歌词页，当前唱到的那一行会高亮。", "en": "The lyrics view highlights the current line."},
+        {"start": 162.25, "zh": "歌词没对上？右上角可以切换歌词版本。", "en": "Out of sync? Pick another version at the top right."},
+        {"start": 165.958, "zh": "换成迷你播放器，不用切回主窗口也能切歌。", "en": "Skip a track in the mini player without opening the library."}
+      ]
+    }
+  ]
+}

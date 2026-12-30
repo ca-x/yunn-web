@@ -1,4 +1,5 @@
 ---
+import Walkthrough from '../Walkthrough.astro';
 import "@fontsource-variable/manrope";
 import "../style.css";
 import Features from "../Features.astro";
@@ -103,6 +104,7 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
               <span>APK · ARM64 · v{android.version}</span>
             </a>
           )}
+          <Walkthrough en={en} link />
         </div>
         <div class="art">
           <i></i>
@@ -115,6 +117,7 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
           />
         </div>
       </div>
+      <Walkthrough en={en} />
       <a class="compare-link" href="#features">
         {t("功能与实机截图", "Features & screenshots")} ↓
       </a>
@@ -402,7 +405,9 @@ docker compose exec core yunn-core admin-pin /etc/yunn.toml`;
     </main>
     <Viewer en={en} />
     <footer>
-      韵声 Yunn <a href={base + "LICENSE"}>AGPL-3.0</a>
+      <span>韵声 Yunn</span>
+      <a href={t("/", "/en/")}>{t("CA-X 主页", "CA-X home")}</a>
+      <a href={base + "LICENSE"}>AGPL-3.0</a>
       <a href={repo}>GitHub ↗</a>
     </footer>
     <script>
