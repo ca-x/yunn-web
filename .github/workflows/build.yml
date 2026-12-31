@@ -441,6 +441,12 @@ jobs:
           $files = @('target/${{ matrix.target }}/release/yunn-client.exe', 'app/target/${{ matrix.target }}/release/yunn-play.exe', 'app/target/${{ matrix.target }}/release/yunn-desktop.exe', 'docs/desktop.md', 'docs/core.md', 'docs/bridge.md')
           $files += @('crates/audio/licenses/opus-pure.txt', 'crates/audio/licenses/symphonia-add-ons.txt', 'app/licenses/nsh-icon.txt', 'app/licenses/nsh-icon-lucide.txt', 'app/licenses/dsp.txt', 'app/licenses/quickjs.txt')
           Compress-Archive -LiteralPath $files -DestinationPath yunn-client-windows-${{ matrix.arch }}.zip
+      - name: Smoke-test the packaged Windows amd64 updater
+        if: matrix.arch == 'amd64' && hashFiles('scripts/check-windows-update.py') != ''
+        timeout-minutes: 3
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: python scripts/check-windows-update.py yunn-client-windows-amd64.zip "$env:VERSION"
       - uses: actions/upload-artifact@v4
         with:
           name: yunn-client-windows-${{ matrix.arch }}
