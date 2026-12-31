@@ -48,4 +48,6 @@ Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-cl
 
 ### macOS 构建
 
+只验证桌面端的两种 Mac 包时，执行 `gh workflow run build.yml -R ca-x/yunn-web --ref main -f tag=desktop-v0.3.66 -f mode=build-macos`（替换为实际桌面标签）。使用和发行相同的编译、架构及 ad hoc 签名检查，不构建其他平台、不签发更新清单、不修改 Release。应在两个任务中看到 Ubuntu 和 SDK 设置步骤成功；如该步跳过，检查仓库变量。
+
 仓库管理员确认接受 [Apple Xcode 与 SDK 协议](https://www.apple.com/legal/sla/docs/xcode.pdf) 后，可在 Actions **仓库变量**设置 `YUNN_APPLE_LICENSE_ACCEPTED=true`。之后使用 [apple-cross-action](https://github.com/ShintoKosei/apple-cross-action) 在 Ubuntu 24.04 上构建桌面端与 Bridge 的 Intel 和 Apple Silicon 包，保留 macOS 13 最低目标、应用临时签名和原有归档格式。交叉编译不运行 macOS 程序，仍需真机验证。变量未设置时用原生 runner；历史版本若依赖 `iconutil`，需恢复原生构建。

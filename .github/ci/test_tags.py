@@ -28,6 +28,14 @@ class Discovery(unittest.TestCase):
             with patch.dict(os.environ, override), self.assertRaises(SystemExit):
                 tags.main()
 
+    def test_macos_only(self):
+        with patch.dict(os.environ, MODE='build-macos'):
+            with self.assertRaises(SystemExit):
+                tags.main()
+            with patch.dict(os.environ, TAG='desktop-v0.3.26'):
+                tags.main()
+            self.assertIn('lane=desktop', Path(os.environ['GITHUB_OUTPUT']).read_text())
+
     @patch('tags.subprocess.run')
     @patch('tags.subprocess.check_output')
     def test_watch(self, api, dispatch):

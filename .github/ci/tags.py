@@ -51,6 +51,8 @@ def main():
     if os.environ['MODE'] == 'publish' and version(tag) <= FLOOR:
         raise SystemExit('Historical tags are check-only')
     lane, number = tag.split('-v')
+    if os.environ['MODE'] == 'build-macos' and lane != 'desktop':
+        raise SystemExit('Use a desktop tag for a macOS-only build')
     with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
         print(f'revision={tags[tag]}\nlane={lane}\nversion={number}',file=out)
 

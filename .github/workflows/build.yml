@@ -12,7 +12,7 @@ on:
         type: string
       mode:
         type: choice
-        options: [check, build, publish]
+        options: [check, build, build-macos, publish]
         default: check
         required: true
 permissions:
@@ -294,7 +294,7 @@ jobs:
           if-no-files-found: error
   audio:
     needs: resolve
-    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
+    if: inputs.mode != 'check' && inputs.mode != 'build-macos' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
     environment: source-read
     strategy:
       fail-fast: false
@@ -391,7 +391,7 @@ jobs:
           if-no-files-found: error
   windows:
     needs: resolve
-    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
+    if: inputs.mode != 'check' && inputs.mode != 'build-macos' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
     environment: source-read
     strategy:
       fail-fast: false
@@ -471,7 +471,7 @@ jobs:
       TARGET: ${{ matrix.target }}
       ARCH: ${{ matrix.arch }}
       MACOSX_DEPLOYMENT_TARGET: '13.0'
-      CARGO_BUILD_JOBS: '3'
+      YUNN_CARGO: cargo
     steps:
       - *source
       - *identity
@@ -482,13 +482,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - *mbx
-      - *select-tool
       - &apple-sdk
         name: Set up macOS SDK and LLVM for Linux cross compilation
         if: runner.os == 'Linux' && endsWith(matrix.target, '-apple-darwin')
         id: apple
-        uses: ShintoKosei/apple-cross-action/actions/setup@75c99e41b35b3e8ba1f0885b0a02afebf6f58c27 # v2
+        uses: ShintoKosei/apple-cross-action/actions/setup@75c99e41b35b3e8ba1f0885b0a02afebf6f58c27 # v2.0.1
         with:
           accept-apple-sdk-license: ${{ vars.YUNN_APPLE_LICENSE_ACCEPTED }}
           deployment-target: '13.0'
@@ -504,13 +502,19 @@ jobs:
           set -euo pipefail
           test -s "$ARM64"
           test -s "$X64"
-          command -v codesign lipo clang
+          command -v codesign lipo
+          test -d "$SDKROOT/System/Library/Frameworks"
+          if ! command -v clang-18 || ! test -f /usr/lib/llvm-18/lib/libclang.so; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends clang-18 libclang-18-dev
+          fi
           # Retain the action's target CFLAGS; use matching clang builtin headers for QuickJS.
           {
             echo "CMAKE_TOOLCHAIN_FILE_aarch64_apple_darwin=$ARM64"
             echo "CMAKE_TOOLCHAIN_FILE_x86_64_apple_darwin=$X64"
-            echo 'CC_aarch64_apple_darwin=clang'
-            echo 'CC_x86_64_apple_darwin=clang'
+            echo 'CC_aarch64_apple_darwin=clang-18'
+            echo 'CC_x86_64_apple_darwin=clang-18'
+            echo 'LIBCLANG_PATH=/usr/lib/llvm-18/lib'
             echo 'YUNN_CARGO=cargo'
           } >> "$GITHUB_ENV"
       - *desktop-build
@@ -615,7 +619,7 @@ jobs:
           if-no-files-found: error
   build:
     needs: resolve
-    if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'android' || needs.resolve.outputs.lane == 'desktop')
+    if: inputs.mode != 'check' && inputs.mode != 'build-macos' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'android' || needs.resolve.outputs.lane == 'desktop')
     environment: source-read
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
