@@ -450,8 +450,8 @@ jobs:
     needs: resolve
     if: inputs.mode != 'check' && (needs.resolve.outputs.lane == 'core' || needs.resolve.outputs.lane == 'desktop')
     environment: source-read
-    # Intel runners cross-compile both targets without waiting for the ARM pool.
-    runs-on: macos-26-intel
+    # Stay native until the repository owner explicitly accepts the SDK agreement.
+    runs-on: ${{ vars.YUNN_APPLE_LICENSE_ACCEPTED == 'true' && 'ubuntu-24.04' || 'macos-26-intel' }}
     timeout-minutes: 65
     strategy:
       fail-fast: false
@@ -478,6 +478,35 @@ jobs:
           targets: ${{ matrix.target }}
       - *mbx
       - *select-tool
+      - &apple-sdk
+        name: Set up macOS SDK and LLVM for Linux cross compilation
+        if: runner.os == 'Linux' && endsWith(matrix.target, '-apple-darwin')
+        id: apple
+        uses: ShintoKosei/apple-cross-action/actions/setup@75c99e41b35b3e8ba1f0885b0a02afebf6f58c27 # v2
+        with:
+          accept-apple-sdk-license: ${{ vars.YUNN_APPLE_LICENSE_ACCEPTED }}
+          deployment-target: '13.0'
+          install-codesign-shim: 'true'
+      - &apple-env
+        name: Scope Darwin CMake and C compiler settings to the target
+        if: steps.apple.outcome == 'success'
+        shell: bash
+        env:
+          ARM64: ${{ steps.apple.outputs.cmake-toolchain-arm64 }}
+          X64: ${{ steps.apple.outputs.cmake-toolchain-x64 }}
+        run: |
+          set -euo pipefail
+          test -s "$ARM64"
+          test -s "$X64"
+          command -v codesign lipo clang
+          # Retain the action's target CFLAGS; use matching clang builtin headers for QuickJS.
+          {
+            echo "CMAKE_TOOLCHAIN_FILE_aarch64_apple_darwin=$ARM64"
+            echo "CMAKE_TOOLCHAIN_FILE_x86_64_apple_darwin=$X64"
+            echo 'CC_aarch64_apple_darwin=clang'
+            echo 'CC_x86_64_apple_darwin=clang'
+            echo 'YUNN_CARGO=cargo'
+          } >> "$GITHUB_ENV"
       - *desktop-build
       - run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
@@ -502,9 +531,9 @@ jobs:
             target: aarch64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: macos-26-intel
+          - os: ${{ vars.YUNN_APPLE_LICENSE_ACCEPTED == 'true' && 'ubuntu-24.04' || 'macos-26-intel' }}
             target: aarch64-apple-darwin
-          - os: macos-26-intel
+          - os: ${{ vars.YUNN_APPLE_LICENSE_ACCEPTED == 'true' && 'ubuntu-24.04' || 'macos-26-intel' }}
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
@@ -526,7 +555,9 @@ jobs:
           components: clippy
       - *mbx
       - *select-tool
-      - if: runner.os == 'Linux'
+      - *apple-sdk
+      - *apple-env
+      - if: endsWith(matrix.target, '-unknown-linux-gnu')
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
@@ -541,7 +572,7 @@ jobs:
             args+=(--target "$TARGET" --no-run)
           fi
           "$YUNN_CARGO" test --locked -p yunn-bridge -p yunn-bridge-link "${args[@]}"
-      - if: runner.os == 'Linux'
+      - if: endsWith(matrix.target, '-unknown-linux-gnu')
         run: |
           exec >"$RUNNER_TEMP/step.log" 2>&1
           set -eo pipefail
@@ -561,9 +592,9 @@ jobs:
           binary=yunn-bridge
           if [[ $RUNNER_OS == Windows ]]; then binary=yunn-bridge.exe; fi
           executable="target/$TARGET/release/$binary"
-          if [[ $RUNNER_OS == macOS ]]; then
+          if [[ $TARGET == *-apple-darwin ]]; then
             arch=${TARGET%%-*}
-            test "$(lipo -archs "$executable")" = "${arch/aarch64/arm64}"
+            test "$(lipo -archs "$executable" | xargs)" = "${arch/aarch64/arm64}"
           fi
           if [[ $TARGET == "$(rustc -vV | sed -n 's/^host: //p')" ]]; then
             "$executable" --version

@@ -44,3 +44,7 @@ Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-cl
 - 稳定版以 `ghcr.io/ca-x/yunn-core:X.Y.Z` 为准。发布完成后将同一摘要的完整镜像（linux/amd64 linux/arm64）同步至 `docker.cnb.cool/dot-me/ca-x/yunn-core:X.Y.Z`，不修改 `latest`。同版摘要冲突或权限错误直接停止。
 - 在 GitHub 组织允许本仓库读取 Actions secret `CNB_TOKEN`，仅授予指定 CNB 仓库镜像读写权限，并允许公开匿名拉取。同步不依赖私有源码凭据。上传后先匿名核对摘要、架构并实际拉取，再刷新 Pages；官网构建还会重新核对，不通过则隐藏国内地址。
 - 失败时无需重发二进制，在 main 上重新运行 `gh workflow run cnb.yml -R ca-x/yunn-web --ref main -f version=0.3.55`（替换为已发布的目标版本）。本地匿名检查：`bash .github/ci/cnb.sh verify 0.3.55`。仅在 Linux amd64 使用已固定校验值的 regctl。
+
+### macOS 构建
+
+仓库管理员确认接受 [Apple Xcode 与 SDK 协议](https://www.apple.com/legal/sla/docs/xcode.pdf) 后，可在 Actions **仓库变量**设置 `YUNN_APPLE_LICENSE_ACCEPTED=true`。之后使用 [apple-cross-action](https://github.com/ShintoKosei/apple-cross-action) 在 Ubuntu 24.04 上构建桌面端与 Bridge 的 Intel 和 Apple Silicon 包，保留 macOS 13 最低目标、应用临时签名和原有归档格式。交叉编译不运行 macOS 程序，仍需真机验证。变量未设置时用原生 runner；历史版本若依赖 `iconutil`，需恢复原生构建。
