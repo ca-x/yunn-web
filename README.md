@@ -19,6 +19,7 @@ Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-cl
 
 | WebP 文件 | 截图来源 |
 | --- | --- |
+| `radio`、`radio-prism`、`radio-web` | `#radio` 世界电台：Linux 原生窗口加载插件页面（胡桃木、光阵立方）、Web 广播页（弧光调谐）；使用模拟目录与播放状态，不含实际电台流 |
 | `library`、`online` | Web 曲库两页，使用合成封面、专辑和在线检索结果 |
 | `playing`、`lyrics`、`lyrics-versions-web` | Web 播放页的磁带机、同步歌词和歌词版本候选预览 |
 | `dsp`、`dna` | Web 声音效果面板、音乐 DNA 相似歌曲 |
@@ -31,7 +32,7 @@ Android 通过独立的 `android-vX.Y.Z` 正式 Release 更新。只有 `yunn-cl
 
 替换图片时仅取应用内容，排查私人资料、凭据和其他窗口，转换为不带元数据的 WebP。保持文件名与 `data-shot` 对应，并同步更新两种语言的说明。未引入新的运行依赖。
 
-构建后在已安装 Playwright 和 Chromium 的 Python 环境运行 `python -B scripts/check-site.py`（仅本地测试，Playwright 为 Apache-2.0）。脚本自行在随机回环端口提供 `dist/`，不必另开预览服务。检查中英文、深浅色、减弱动效、320/390/680/760/768/1024/1360 px 下的横向溢出和 17 张图的解码、鼠标与键盘打开、2× 放大、原图链接、关闭和焦点返回。另测无 JS 直链、语言切换、锚点、Docker 命令复制和模拟商店不可用时的参考价。新增图片时同步维护脚本里的 `SHOTS`。
+构建后在已安装 Playwright 和 Chromium 的 Python 环境运行 `python -B scripts/check-site.py`（仅本地测试，Playwright 为 Apache-2.0）。脚本自行在随机回环端口提供 `dist/`，不必另开预览服务。检查中英文、深浅色、减弱动效、320/390/680/760/768/1024/1360 px 下的横向溢出和 20 张图的解码、鼠标与键盘打开、2× 放大、原图链接、关闭和焦点返回。另测无 JS 直链、语言切换、锚点、Docker 命令复制和模拟商店不可用时的参考价。新增图片时同步维护脚本里的 `SHOTS`。
 
 ## Release automation
 

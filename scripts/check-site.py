@@ -12,7 +12,7 @@ BASE = "/yunn-web/"
 WIDTHS = (320, 390, 680, 760, 768, 1024, 1360)
 SHOTS = set("""pc-library pc-vinyl-collection pc-dark library playing dsp lyrics
     lyrics-desktop lyrics-versions lyrics-versions-web mini recognition
-    recognition-listening recognition-result recognition-index dna online""".split())
+    recognition-listening recognition-result recognition-index dna online radio radio-web radio-prism""".split())
 
 
 class Site(SimpleHTTPRequestHandler):
@@ -108,7 +108,7 @@ def main():
                 for theme in ("light", "dark"):
                     check_page(browser, origin, lang, theme)
             page = browser.new_page(java_script_enabled=False)
-            for shot in ("recognition", "recognition-result"):
+            for shot in ("recognition", "recognition-result", "radio", "radio-web"):
                 page.goto(origin + BASE)
                 page.locator(f'a[data-shot="{shot}"]').click()
                 page.wait_for_url(origin + BASE + shot + ".webp")

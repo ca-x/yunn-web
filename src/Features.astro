@@ -121,14 +121,39 @@ const features = [
       "Once an admin installs, configures and enables an online source in Core, refresh the library. In Online library, pick a source and search by song or artist. Use + to queue a result alongside local tracks. Playback depends on the source and your access rights.",
     ),
   },
+  {
+    id: "radio",
+    title: t("广播与收音机", "Live radio"),
+    platform: t("桌面端、Android 与网页版", "Desktop, Android & Web"),
+    plan: t("仅旗舰版", "Ultimate only"),
+    alt: t("桌面端广播页的胡桃木收音机，刻度下方是换台键、主题选择和带收藏按钮的电台列表", "Walnut receiver in the desktop app, with tuning controls, a theme selector and a heart beside each station"),
+    text: t(
+      "打开「广播」，从热门电台开始听，或按台名搜索。桌面端和 Android 还能按国家或地区、语言、标签和最低码率筛选，点爱心收藏到「我的电台」。拖动刻度换台，切换九款收音机主题时不会中断收听。",
+      "Open Radio to browse popular stations or search by name. On desktop and Android, filter by country or region, language, tag and minimum bitrate. Tap the heart to save a station to My stations. Drag the dial to tune in or switch between nine receiver themes without interrupting playback.",
+    ),
+    setup: t(
+      "没看到「广播」？请管理员在 Core 插件市场安装「世界电台」，在插件设置中添加并启用音源，再刷新曲库。收听前，需为可信音源开启「自动允许公网 HTTPS 播放请求」。",
+      "No Radio tab? Ask your admin to install Radio Browser from the Core plugin market, add and enable a source in its settings, then refresh the library. To listen, allow automatic public HTTPS playback requests for that trusted source.",
+    ),
+    more: [{
+      id: "radio-web",
+      label: t("网页版 · 弧光调谐", "Web · Arc tuner"),
+      alt: t("网页版曲库的广播标签页，左边是带指针表盘的收音机，右边是电台搜索和热门电台", "Radio tab in the web library, with an analog dial on the left and station search and popular stations on the right"),
+    }, {
+      id: "radio-prism",
+      label: t("桌面端 · 光阵立方", "Desktop · Light cube"),
+      alt: t("桌面端浅蓝色的光阵立方收音机和热门电台列表", "Pale blue cube receiver above the popular stations list in the desktop app"),
+    }],
+  },
 ];
 ---
 <section id="features">
   <small>YUNN / PLAYER TOUR</small>
   <h2>{t("从专辑墙到桌面歌词", "From album covers to desktop lyrics")}</h2>
-  <p>{t("点击实机截图放大查看。图中使用示例曲库和搜索结果。", "Select a screenshot to enlarge it. The players show a sample library and search results.")}</p>
+  <p>{t("点击实机截图放大查看。图中使用示例曲库、电台和搜索结果。", "Select a screenshot to enlarge it. The players show a sample library, stations and search results.")}</p>
+  <a href="#radio">{t("查看广播与收音机主题", "Explore radio and receiver themes")} ↓</a>
   <div class="feature-grid">
-    {features.map(({ id, title, alt, platform, plan, text, more }) => (
+    {features.map(({ id, title, alt, platform, plan, text, setup, more }) => (
       <div id={id}>
         <a class="preview" data-shot={id} href={image(id)} aria-label={t("放大查看：", "Enlarge: ") + title}>
           <img loading="lazy" decoding="async" src={image(id)} alt={alt} />
@@ -139,6 +164,7 @@ const features = [
         <h3>{title}</h3>
         <small>{platform ?? "Web"}{plan && ` · ${plan}`}</small>
         <p>{text}</p>
+        {setup && <p>{setup}</p>}
         {id === "dsp" && <div class="related">
           <a href="#replaygain">{t("回放增益怎么选？", "Which ReplayGain mode should I use?")}</a>
         </div>}
@@ -262,6 +288,18 @@ const features = [
     align-content: start;
   }
   dt { font-weight: 800; color: var(--accent); }
+  @media (min-width: 1001px) {
+    #radio {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      column-gap: 32px;
+      align-content: center;
+      align-items: center;
+    }
+    #radio .preview { grid-column: 1; grid-row: 1 / 6; }
+    #radio h3 { margin-top: 0; }
+  }
   @media (max-width: 1000px) {
     .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
