@@ -12,7 +12,7 @@ BASE = "/yunn-web/"
 WIDTHS = (320, 390, 680, 760, 768, 1024, 1360)
 SHOTS = set("""pc-library pc-vinyl-collection pc-dark library playing dsp lyrics
     lyrics-desktop lyrics-versions lyrics-versions-web mini recognition
-    recognition-listening recognition-result recognition-index dna online radio radio-web radio-prism""".split())
+    recognition-listening recognition-result recognition-index dna online palettes palettes-classic palettes-mint radio radio-web radio-prism""".split())
 
 
 class Site(SimpleHTTPRequestHandler):
@@ -67,6 +67,10 @@ def check_page(browser, origin, lang, theme):
     page.goto(origin + BASE + ("en/" if en else ""))
     assert page.locator("html").get_attribute("lang") == lang
     assert page.locator("#quote").inner_text().startswith("Indicative prices" if en else "参考价")
+    page.locator('a[href="#palettes"]').press('Enter')
+    page.wait_for_url('**/#palettes')
+    palettes = page.locator('#palettes').inner_text()
+    assert '26' in palettes and ('Mountains & Seas' if en else '缤纷山海') in palettes
     gain = page.locator('#replaygain')
     assert gain.locator('h3').inner_text() == ('ReplayGain' if en else '回放增益')
     assert gain.locator('dt').all_inner_texts() == (['Off', 'Track', 'Album', 'Auto'] if en else ['关闭', '单曲', '专辑', '自动'])
@@ -108,7 +112,7 @@ def main():
                 for theme in ("light", "dark"):
                     check_page(browser, origin, lang, theme)
             page = browser.new_page(java_script_enabled=False)
-            for shot in ("recognition", "recognition-result", "radio", "radio-web"):
+            for shot in ("recognition", "recognition-result", "radio", "radio-web", "palettes", "palettes-classic"):
                 page.goto(origin + BASE)
                 page.locator(f'a[data-shot="{shot}"]').click()
                 page.wait_for_url(origin + BASE + shot + ".webp")

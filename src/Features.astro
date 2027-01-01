@@ -122,6 +122,28 @@ const features = [
     ),
   },
   {
+    id: "palettes",
+    title: t("播放主题与界面配色", "Player themes and interface colors"),
+    platform: t("桌面端与 Android", "Desktop & Android"),
+    alt: t("桌面端深色黑胡桃界面，通用设置中展开了复古设备和实木色样", "Dark walnut desktop interface with retro device and solid wood swatches in General settings"),
+    text: t(
+      "给磁带卡座配上黑胡桃木纹，或让黑胶唱机搭配薄荷苏打。点「正在播放」顶部的主题名，切换八款扩展播放页。界面配色可以单独选，复古设备、实木、缤纷山海、经典播放器四组共 26 套，每套都有深浅两种外观。",
+      "Pair a cassette deck with walnut grain or a turntable with Mint Soda. Tap the theme name at the top of Now playing to switch between eight extra layouts. Choose colors separately: Retro devices, Solid wood, Mountains & Seas and Classic players offer 26 palettes, each with light and dark modes.",
+    ),
+    setup: t(
+      "在 Core 插件市场安装或更新「播放器主题」至 0.1.3 或更高版本，再到客户端（0.3.68 起）的「设置 → 通用 → 界面配色」挑选。经典播放器配色只改变外观，不提供音源。",
+      "Install Player themes 0.1.3 or later from the Core plugin market. In the app (0.3.68 or later), open Settings → General → Interface colors. Classic player palettes change the look only, not your music sources.",
+    ),
+    more: [{
+      id: "palettes-mint",
+      label: t("缤纷山海 · 薄荷苏打", "Mountains & Seas · Mint Soda"),
+      alt: t("薄荷苏打浅色界面与缤纷山海配色选项", "Light Mint Soda interface with the Mountains & Seas palette options"),
+    }, {
+      id: "palettes-classic",
+      label: t("经典播放器 · 网易云音乐", "Classic players · NetEase Cloud Music"),
+      alt: t("红白界面中选中了经典播放器组的网易云音乐配色", "Red and white interface with NetEase Cloud Music selected under Classic players"),
+    }],
+  }, {
     id: "radio",
     title: t("广播与收音机", "Live radio"),
     platform: t("桌面端、Android 与网页版", "Desktop, Android & Web"),
@@ -151,7 +173,10 @@ const features = [
   <small>YUNN / PLAYER TOUR</small>
   <h2>{t("从专辑墙到桌面歌词", "From album covers to desktop lyrics")}</h2>
   <p>{t("点击实机截图放大查看。图中使用示例曲库、电台和搜索结果。", "Select a screenshot to enlarge it. The players show a sample library, stations and search results.")}</p>
-  <a href="#radio">{t("查看广播与收音机主题", "Explore radio and receiver themes")} ↓</a>
+  <div class="related">
+    <a href="#palettes">{t("查看播放主题与配色", "Explore player themes and colors")} ↓</a>
+    <a href="#radio">{t("查看广播与收音机主题", "Explore radio and receiver themes")} ↓</a>
+  </div>
   <div class="feature-grid">
     {features.map(({ id, title, alt, platform, plan, text, setup, more }) => (
       <div id={id}>
@@ -242,6 +267,7 @@ const features = [
     height: 100%;
     object-fit: contain;
   }
+  #palettes .preview { aspect-ratio: 1140 / 800; }
   #mini img { padding: 6%; }
   svg {
     position: absolute;
@@ -289,7 +315,7 @@ const features = [
   }
   dt { font-weight: 800; color: var(--accent); }
   @media (min-width: 1001px) {
-    #radio {
+    :is(#radio, #palettes) {
       grid-column: 1 / -1;
       display: grid;
       grid-template-columns: 1.2fr 1fr;
@@ -297,8 +323,8 @@ const features = [
       align-content: center;
       align-items: center;
     }
-    #radio .preview { grid-column: 1; grid-row: 1 / 6; }
-    #radio h3 { margin-top: 0; }
+    :is(#radio, #palettes) .preview { grid-column: 1; grid-row: 1 / 6; }
+    :is(#radio, #palettes) h3 { margin-top: 0; }
   }
   @media (max-width: 1000px) {
     .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
